@@ -16,8 +16,12 @@ which OpenCore EFI folder that machine needs, writes it, fetches Apple's
 installer, formats the USB stick and copies both onto it.
 
 There is nothing to install alongside it and nothing to configure - the hardware
-tables, the kexts and the OpenCore files all travel inside it, and it opens no
-connection except the one that downloads macOS, when you press that button.
+tables, the kexts and the OpenCore files all travel inside it, so an EFI can be
+built with no network. It goes online once when it opens, to ask GitHub whether
+a newer build is out (About has the switch), and otherwise only for what you ask
+it to download: macOS and its recovery from Apple, UnPlugged, an update, a
+community driver, or the Intel Wi-Fi build for a macOS the one inside does not
+cover.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png">
@@ -50,8 +54,9 @@ else is needed.
 
 **Machine** shows what the computer has and what macOS makes of it, and saves
 or opens a report, which is how a machine is carried to another computer.
-**EFI** asks the questions and writes the EFI folder - and answers none of them
-for you. **USB stick** puts macOS and the EFI on a stick three ways - recovery,
+**EFI** asks the questions and writes the EFI folder; what it detects is marked
+and you choose, the two expert questions take the detected answer unless you ask
+for them, and any answer can be gone back to. **USB stick** puts macOS and the EFI on a stick three ways - recovery,
 the whole installer with no network needed, or an installer image on a Mac -
 and marks the one the machine's network makes sensible. **Compatible Hardware** lists 738 devices across 8
 categories, **Kexts** the 42 that ship inside, and **About** says where every
@@ -82,7 +87,7 @@ on the site, in English and Turkish:
 
 | | |
 |---|---|
-| [The app](https://yusufklncc.github.io/Hackintosh-for-All-Computers/app/) | The eight panes, and how to get it running |
+| [The app](https://yusufklncc.github.io/Hackintosh-for-All-Computers/app/) | The six panes, and how to get it running |
 | [When your system blocks it](https://yusufklncc.github.io/Hackintosh-for-All-Computers/blocked/) | Smart App Control, Gatekeeper, the AppImage bit |
 | [Get your EFI](https://yusufklncc.github.io/Hackintosh-for-All-Computers/efi/) | Every question the builder asks, and why |
 | [Make the USB stick](https://yusufklncc.github.io/Hackintosh-for-All-Computers/usb/) | Recovery, or a whole image |

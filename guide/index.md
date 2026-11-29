@@ -12,8 +12,10 @@ which OpenCore EFI folder that machine needs, writes it, fetches Apple's
 installer, formats the USB stick and copies both onto it.
 
 There is nothing to install alongside it and nothing to configure. The hardware
-tables, the kexts and the OpenCore files all travel inside it, and it opens no
-connection except the one that downloads macOS, when you press that button.
+tables, the kexts and the OpenCore files all travel inside it, so an EFI can be
+built with no network. [When it goes online](app.md#when-it-goes-online) is one
+question when it opens, which you can switch off, and what you ask it to
+download.
 
 ![The Machine pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png)
 

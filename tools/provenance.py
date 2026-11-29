@@ -260,7 +260,8 @@ def catalogue():
              tool='hand written',
              count=f'{rows_in("data/field.toml", "igpu")} iGPU, '
                    f'{rows_in("data/field.toml", "igpu_id")} faked iGPU id, '
-                   f'{rows_in("data/field.toml", "smbios")} identity',
+                   f'{rows_in("data/field.toml", "smbios")} identity, '
+                   f'{rows_in("data/field.toml", "driver")} community driver',
              covers='processors whose iGPU behaves differently from its '
                     'generation, iGPUs presented as another where the driver '
                     'project states no fake, and Mac identities somebody has '

@@ -4577,8 +4577,24 @@ def a_mark_for_every_macos():
     # the About page counted one connection, and there are two now
     import inventory as _inv
     said = _inv.about()['network']
-    check('the About page names both connections',
-          'recovery installer' in said and 'serving today' in said, said)
+    check('the About page names every connection the program opens',
+          all(w in said for w in ('when it opens', 'that update', 'recovery installer',
+                                  'serving today', 'full installers', 'UnPlugged',
+                                  'community driver', 'AirportItlwm')), said)
+    # found by reading every module the engine and the window run: one added
+    # there is one this has to name
+    reach = {p.name for p in list(Path('gui/Engine').glob('*.cs')) + list(Path('gui/Views').glob('*.cs'))
+             if re.search(r'HttpClient|WebRequest|TcpClient', p.read_text(encoding='utf-8'))}
+    check('and in the window only the updater opens one itself', reach == {'Updater.cs'}, reach)
+    pages = {p: Path(p).read_text(encoding='utf-8') for p in
+             ('README.md', 'guide/index.md', 'guide/index.tr.md', 'guide/app.md', 'guide/app.tr.md')}
+    check('no page says it opens no other connection',
+          not [p for p, t in pages.items()
+               if re.search(r'opens no\s+connection|reaches the network|hiçbir bağlantı açmaz', t)])
+    for p, words in (('guide/app.md', ('## When it goes online', 'newer build')),
+                     ('guide/app.tr.md', ('## Ne zaman internete bağlanır', 'yeni bir derleme'))):
+        check(f'{p} lists when it goes online', all(w in pages[p] for w in words + (
+            'UnPlugged', 'AirportItlwm', 'GitHub', 'Apple')))
 
     check('a release the table never heard of still gets one',
           unheard['source'] == 'derived'

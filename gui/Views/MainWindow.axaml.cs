@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         if (about is null) return;
         Version.Text = about.OpenCore is { } v ? $"OpenCore {v}" : "OpenCore, version unread";
         StandingFacts.Text = $"{about.Configs} configs\n{about.Kexts} kexts vendored\n"
-                           + (about.Offline ? "no network to build" : "");
+                           + (about.Offline ? "builds with no network" : "");
     }
 
     /// <summary>Switch panes, and let the one being shown read what it needs.</summary>

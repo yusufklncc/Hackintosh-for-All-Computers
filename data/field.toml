@@ -82,7 +82,8 @@ card = "Intel I226-V, on an ASUS ROG Strix Z790-A Gaming WiFi II"
 macos = "15, 26"
 release = "v1.9"
 observed_by = "yusufklncc"
-observed = """The installer and the installed system reached the network over the \
-I226-V with AppleIGC 1.9 alone, on Sequoia and on Tahoe 26.7.1: a plain \
-Kernel -> Add entry, no kernel bounds, no other Ethernet kext."""
-source = "yusufklncc/intel-gpu-macos-driver efi/sample-z790/README.md at 990b650, and its config.plist"
+observed = """Ethernet over the I226-V with AppleIGC 1.9, on Sequoia and on Tahoe \
+26.7.1: a plain Kernel -> Add entry, no kernel bounds, no other Ethernet kext."""
+source = """Tahoe 26.7.1: yusufklncc/intel-gpu-macos-driver efi/sample-z790 at 990b650, \
+its README and config.plist. Sequoia: yusufklncc, confirmed 2026-11-29; no file \
+records it."""

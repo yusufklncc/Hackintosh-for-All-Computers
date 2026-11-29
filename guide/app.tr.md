@@ -153,3 +153,20 @@ Mac'te program yaptıklarını uygulamanın içine değil, `Documents/Hackintosh
 Builder` klasörüne koyar; çünkü bir güncelleme uygulamayı bütünüyle değiştirir.
 
 ![About paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png)
+
+## Ne zaman internete bağlanır
+
+EFI hazırlamak internet gerektirmez. Programın bağlantı açtığı anların hepsi
+şunlar:
+
+| Ne zaman | Nereye | Ne için |
+|---|---|---|
+| Açılışta | GitHub | Daha yeni bir derleme var mı. **About**'tan kapatılır |
+| **Install it**'e basınca | GitHub | Güncelleme; SHA-256'sı listedekiyle aynı değilse reddedilir |
+| Recovery indirince ya da güncel macOS'u sorunca | Apple | Yaklaşık 700 MB; liste |
+| USB stick panelinde **No network** seçilince | Apple, GitHub | Yükleyici listesi, seçtiğiniz yükleyici ve UnPlugged |
+| Bir topluluk sürücüsüne evet deyince | GitHub | Sürümü ve adımlarının indirdikleri, her biri kayıtlı SHA-256 ile |
+| İçerideki derlemenin kapsamadığı bir macOS için Intel Wi-Fi ekleyince | GitHub | O macOS'un AirportItlwm derlemesi |
+
+Bir projeyi ya da rapor formunu açmak tarayıcınızdan geçer. Bunların hiçbiri
+makineniz hakkında bir şey göndermez.

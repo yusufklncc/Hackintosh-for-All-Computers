@@ -91,7 +91,7 @@ public partial class KextsView : UserControl
         var claiming = list.Kexts.Count(k => k.Devices > 0);
         var ids = list.Kexts.Sum(k => k.Devices);
         Blurb.Text = $"{list.Kexts.Count} kexts travel inside this program, so a build " +
-                     $"never reaches the network. {claiming} of them claim {ids} device " +
+                     $"needs no network. {claiming} of them claim {ids} device " +
                      "ids between them, read out of the kexts themselves rather than " +
                      "from a list somebody kept.";
         // in the engine's order, which is by group, each group under its name

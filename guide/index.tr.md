@@ -12,8 +12,10 @@ EFI klasörüne ihtiyacı olduğunu çıkarır, klasörü yazar, Apple'ın yükl
 indirir, USB belleği biçimlendirir ve ikisini de üzerine kopyalar.
 
 Yanına kurulacak başka bir şey yok, ayarlanacak bir şey yok. Donanım tabloları,
-kext'ler ve OpenCore dosyalarının hepsi programın içinde taşınır; macOS'u indiren
-bağlantı dışında hiçbir bağlantı açmaz, o da siz düğmeye bastığınızda.
+kext'ler ve OpenCore dosyalarının hepsi programın içinde taşınır; bu yüzden EFI
+internet olmadan da hazırlanabilir. [Ne zaman internete bağlanır](app.md#ne-zaman-internete-bağlanır):
+açılışta kapatabileceğiniz tek bir soru için, bir de indirmesini istediğiniz
+şeyler için.
 
 ![Machine paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png)
 

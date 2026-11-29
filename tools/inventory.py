@@ -305,16 +305,21 @@ def about():
         'configs': configs,
         'kexts': vendored,
         'shipped': len(list(SHIPPED.iterdir())) if SHIPPED.is_dir() else 0,
-        # Building reaches nothing, because the machine being converted
-        # usually cannot. Two things do, and naming them is the point: a page
-        # that says "never" while a button downloads 700 MB is worse than a
-        # page that says nothing. The second one was added later, and this
-        # sentence had to grow with it rather than stay at "one thing".
+        # Building needs no network, because the machine being converted
+        # usually has none. That is not the same as reaching nothing, and this
+        # list went stale twice by being read as if it were: the updater, the
+        # community drivers and UnPlugged were added and it still named two
+        # things. Anything that opens a connection at run time goes here; the
+        # README and the guide are checked against it.
         'offline': True,
-        'network': ('the recovery installer on the Recovery tab, fetched from '
-                    'Apple only when asked for; and, on the same tab, asking '
-                    'Apple which macOS it is serving today, which is the one '
-                    'row the board table will not name'),
+        'network': ('when it opens, one question to GitHub: whether a newer '
+                    'build is out (the switch is above). And when you ask for '
+                    'it: that update; the recovery installer, and which macOS '
+                    'Apple is serving today; the list of full installers and '
+                    'the one you pick, from Apple, with UnPlugged from GitHub; '
+                    'a community driver you say yes to, and what its steps '
+                    'fetch; and the AirportItlwm build for a macOS the one '
+                    'inside does not cover, when you add Intel Wi-Fi'),
         'sources': sources,
         'tally': tally,
         'tools': thirdparty.vendored_tools(),

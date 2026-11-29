@@ -151,3 +151,20 @@ On a Mac the program keeps what it makes in `Documents/Hackintosh EFI Builder`
 rather than inside the app, which an update replaces whole.
 
 ![The About pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png)
+
+## When it goes online
+
+Building an EFI needs no network. These are all the times the program opens a
+connection:
+
+| When | To | For |
+|---|---|---|
+| It opens | GitHub | Whether a newer build is out. **About** switches it off |
+| You press **Install it** | GitHub | The update, refused unless its SHA-256 is the one listed |
+| You fetch a recovery, or ask which macOS is current | Apple | About 700 MB; the list |
+| You pick **No network** on the USB stick pane | Apple, GitHub | The list of installers, the one you choose, and UnPlugged |
+| You say yes to a community driver | GitHub | Its release and what its steps fetch, each at a recorded SHA-256 |
+| You add Intel Wi-Fi for a macOS the build inside does not cover | GitHub | That AirportItlwm build |
+
+Opening a project or a report form goes through your browser. Nothing about
+your machine is sent by any of these.

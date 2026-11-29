@@ -158,19 +158,19 @@ public partial class AboutView : UserControl
             new("CONFIGS", about.Configs.ToString()),
             new("KEXTS", about.Kexts.ToString()),
             new("SOURCES", about.Sources.Count.ToString()),
-            new("NETWORK", about.Network is null ? "never" : "when asked"),
+            new("NETWORK", about.Network is null ? "never" : "not required"),
         };
 
         // counted, not asserted. It used to say "both ACPI tools" while nine
         // programs travelled in the package.
-        Offline.Text = "Nothing here reaches the network while it runs. The machine "
+        Offline.Text = "An EFI can be built with no network. The machine "
                      + "an EFI is prepared on is usually the machine about to be "
                      + $"replaced, and it is often not online - so {about.Kexts} kexts, "
                      + $"{about.Configs} configs and {about.Tools.Count} whole programs "
                      + "travel inside it. The tables below were fetched once, by the "
                      + "tool named beside each, and committed."
                      + (about.Network is { } once
-                        ? $" The one thing that does open a connection is {once}."
+                        ? $" It opens a connection {once}."
                         : "");
         Licence.Text = (about.Licence is { } licence ? licence + ". " : "")
                      + (about.Repo ?? "");
