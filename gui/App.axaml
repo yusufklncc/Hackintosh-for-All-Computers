@@ -108,6 +108,9 @@
     </Style>
     <Style Selector="Button.accent /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <!-- Fluent's own accent style sets white here, which the Foreground above
+           does not reach: white on the dark theme's lavender, hard to read -->
+      <Setter Property="Foreground" Value="{DynamicResource AccentInk}" />
       <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.accent:pointerover /template/ ContentPresenter">

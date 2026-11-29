@@ -101,6 +101,8 @@ public partial class BuilderView : UserControl
         return await ended.Task;
     }
 
+    public void OpenDetails() => DetailsToggle.IsChecked = true;
+
     /// <summary>Wait for a question that starts so, for the pictures.</summary>
     public async Task<string> WaitFor(string question, int seconds)
     {
@@ -332,9 +334,7 @@ public partial class BuilderView : UserControl
         };
         foreach (var span in spans)
         {
-            var run = new Run(span.Text);
-            if (Brush(Tones.GetValueOrDefault(span.Tone, "Muted")) is { } brush)
-                run.Foreground = brush;
+            var run = new Run(span.Text).Ink(Tones.GetValueOrDefault(span.Tone, "Muted"));
             if (span.Tone == "bold") run.FontWeight = FontWeight.SemiBold;
             line.Inlines!.Add(run);
         }
@@ -362,14 +362,14 @@ public partial class BuilderView : UserControl
             };
             grid.Children.Add(new TextBlock
             {
-                Text = r.Part, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Brush("Ink"),
-            });
+                Text = r.Part, FontSize = 12.5, FontWeight = FontWeight.SemiBold,
+            }.Ink("Ink"));
             var what = new StackPanel { Spacing = 1 };
-            what.Children.Add(new TextBlock { Text = r.What, FontSize = 12.5, Foreground = Brush("Ink"),
-                                              TextWrapping = TextWrapping.Wrap });
+            what.Children.Add(new TextBlock { Text = r.What, FontSize = 12.5,
+                                              TextWrapping = TextWrapping.Wrap }.Ink("Ink"));
             if (r.Detail.Length > 0)
-                what.Children.Add(new TextBlock { Text = r.Detail, FontSize = 11.5, Foreground = Brush("Muted"),
-                                                  TextWrapping = TextWrapping.Wrap });
+                what.Children.Add(new TextBlock { Text = r.Detail, FontSize = 11.5,
+                                                  TextWrapping = TextWrapping.Wrap }.Ink("Muted"));
             Grid.SetColumn(what, 1);
             grid.Children.Add(what);
             var tone = r.Verdict switch
@@ -387,8 +387,7 @@ public partial class BuilderView : UserControl
             box.Children.Add(new Border
             {
                 Child = grid, Padding = new Thickness(0, 6), BorderThickness = new Thickness(0, 0, 0, 1),
-                BorderBrush = Brush("Line"),
-            });
+            }.Edge("Line"));
         }
         Transcript.Children.Add(box);
         StickToEnd();
@@ -420,13 +419,6 @@ public partial class BuilderView : UserControl
 
     /// <summary>A colour of the current theme, from code.
     ///
-    /// With the theme named. The colours live in the theme dictionaries, and a
-    /// lookup that does not say which theme finds nothing: the transcript's
-    /// tones had been falling back to the default all along, and a table built
-    /// this way drew its text in no colour at all.</summary>
-    IBrush? Brush(string key) =>
-        this.TryFindResource(key, ActualThemeVariant, out var b) ? b as IBrush : null;
-
     // ---- what it asked ---------------------------------------------------
 
     void Show(Question question)
@@ -536,18 +528,17 @@ public partial class BuilderView : UserControl
         {
             CornerRadius = new CornerRadius(11), Padding = new Thickness(9, 3, 10, 4),
             Margin = new Thickness(0, 0, 6, 6), BorderThickness = new Thickness(1),
-            BorderBrush = Brush("Line"), Background = Brush("Surface2"),
             Child = new TextBlock
             {
-                FontSize = 11.5, Foreground = Brush("Muted"),
-                Inlines = { new Run($"{n}  ") { Foreground = Brush("Accent"), FontWeight = FontWeight.SemiBold },
-                            new Run(shown) { Foreground = Brush("Ink") } },
-            },
-        };
+                FontSize = 11.5,
+                Inlines = { new Run($"{n}  ") { FontWeight = FontWeight.SemiBold }.Ink("Accent"),
+                            new Run(shown).Ink("Ink") },
+            }.Ink("Muted"),
+        }.Ground("Surface2").Edge("Line");
         if (auto)
         {
             // taken by the pane: said so, in the chip and its tip
-            ((TextBlock)chip.Child!).Inlines!.Add(new Run("  detected") { Foreground = Brush("Ok"), FontSize = 10.5 });
+            ((TextBlock)chip.Child!).Inlines!.Add(new Run("  detected") { FontSize = 10.5 }.Ink("Ok"));
         }
         ToolTip.SetTip(chip, $"{question}\n{answer}"
                            + (auto ? "\nTaken as detected; Advanced asks it." : "")
@@ -662,22 +653,18 @@ public partial class BuilderView : UserControl
             body.Children.Add(new TextBlock
             {
                 Text = value, FontSize = 15, FontWeight = FontWeight.SemiBold,
-                [!TextBlock.ForegroundProperty] = this.GetResourceObservable("Ink").ToBinding(),
-            });
+            }.Ink("Ink"));
             if (detail is { Length: > 0 })
                 body.Children.Add(new TextBlock
                 {
                     Text = detail, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, MaxWidth = 200,
-                    [!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding(),
-                });
+                }.Ink("Muted"));
             Facts.Children.Add(new Border
             {
                 Child = body, Padding = new Avalonia.Thickness(12, 9), Margin = new Avalonia.Thickness(0, 0, 8, 8),
                 CornerRadius = new Avalonia.CornerRadius(8), BorderThickness = new Avalonia.Thickness(1),
                 MinWidth = 150,
-                [!Border.BorderBrushProperty] = this.GetResourceObservable("Line").ToBinding(),
-                [!Border.BackgroundProperty] = this.GetResourceObservable("Surface2").ToBinding(),
-            });
+            }.Ground("Surface2").Edge("Line"));
         }
 
         if (facts.Smbios.Length > 0) Card("Identity", facts.Smbios, "the Mac model it presents as");
@@ -694,8 +681,7 @@ public partial class BuilderView : UserControl
             LeftRows.Children.Add(new TextBlock
             {
                 Text = "\u2192  " + step, FontSize = 13,
-                [!TextBlock.ForegroundProperty] = this.GetResourceObservable("Ink").ToBinding(),
-            });
+            }.Ink("Ink"));
         if (facts.NextFile.Length > 0)
         {
             var open = new Button { Content = "Open NEXT-STEPS.txt", Margin = new Avalonia.Thickness(0, 6, 0, 0) };

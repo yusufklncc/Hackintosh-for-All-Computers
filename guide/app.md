@@ -180,7 +180,7 @@ connection:
 | You fetch a recovery, or ask which macOS is current | Apple | About 700 MB; the list |
 | You pick **No network** on the USB stick pane | Apple, GitHub | The list of installers, the one you choose, and UnPlugged |
 | You say yes to a community driver | GitHub | Its release and what its steps fetch, each at a recorded SHA-256 |
-| You add Intel Wi-Fi for a macOS the build inside does not cover | GitHub | That AirportItlwm build |
+| You add Intel Wi-Fi for a macOS the build inside does not cover | GitHub | That AirportItlwm build, refused unless its SHA-256 is the one recorded |
 
 Opening a project or a report form goes through your browser. Nothing about
 your machine is sent by any of these.

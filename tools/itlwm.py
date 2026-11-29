@@ -7,12 +7,16 @@ repository whose whole release is a fraction of that, and an EFI can only carry
 one of them anyway.
 
 So the newest is vendored and works offline, and any other release is downloaded
-once into a cache. A build that needs a variant it cannot reach says so and
+once into a cache, and only the file whose SHA-256 data/network.toml records is
+used: it runs in the kernel. A build that needs a variant it cannot reach says so and
 carries on without Wi-Fi rather than shipping the wrong binary.
 """
+import hashlib
+import io
 import os
 import shutil
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 import zipfile
@@ -51,8 +55,47 @@ def pick(darwin, minor=None):
     return hits[-1]['asset']
 
 
-def resolve(darwin, minor=None, allow_download=True):
-    """(path to the kext to use, note) - path is None when it cannot be had."""
+def url(s, asset):
+    return (f'https://github.com/{s["project"]}/releases/download/{s["release"]}'
+            f'/AirportItlwm_{s["release"]}_stable_{asset}.kext.zip')
+
+
+def _get(address):
+    req = urllib.request.Request(address, headers={'User-Agent': 'hackintosh-itlwm'})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
+
+
+def _unpack(blob, into):
+    """AirportItlwm.kext out of a zip, whole or not at all. Returns the kext or None."""
+    into.parent.mkdir(parents=True, exist_ok=True)
+    # unpacked beside where it goes and moved there when it is complete: a
+    # folder half filled by a full disk or a closed window looked like a cache
+    work = Path(tempfile.mkdtemp(prefix=into.name + '-', dir=into.parent))
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            for name in z.namelist():
+                if name.startswith('/') or '..' in Path(name).parts:
+                    raise zipfile.BadZipFile(f'{name}: a path outside the archive')
+            z.extractall(work)
+        # the zip may nest the kext a level down
+        found = [p for p in sorted(work.rglob('AirportItlwm.kext')) if '__MACOSX' not in str(p)]
+        if not found or not (found[0] / 'Contents' / 'MacOS' / 'AirportItlwm').exists():
+            return None
+        shutil.rmtree(into, ignore_errors=True)
+        into.mkdir()
+        shutil.move(str(found[0]), str(into / 'AirportItlwm.kext'))
+        return into / 'AirportItlwm.kext'
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def resolve(darwin, minor=None, allow_download=True, get=_get):
+    """(path to the kext to use, note) - path is None when it cannot be had.
+
+    A download is used only if it is the file whose SHA-256 is recorded, and a
+    cached copy only if it was unpacked from that file: one left by a version
+    that did not check has no note saying so, and is fetched again."""
     s = variant_set()
     asset = pick(darwin, minor)
     if not asset:
@@ -60,34 +103,47 @@ def resolve(darwin, minor=None, allow_download=True):
                       f"darwin {darwin}")
     if asset == s['vendored']:
         return VENDORED, f'{asset}, vendored'
-    cached = CACHE / f'{s["release"]}-{asset}' / 'AirportItlwm.kext'
-    if cached.exists():
+    want = next((v.get('sha256') for v in s['variant'] if v['asset'] == asset), None)
+    if not want:
+        return None, f'{asset} has no SHA-256 recorded, so it is not downloaded'
+    dest = CACHE / f'{s["release"]}-{asset}'
+    cached, note = dest / 'AirportItlwm.kext', dest / 'sha256'
+    if cached.exists() and note.exists() and note.read_text(encoding='utf-8').strip() == want:
         return cached, f'{asset}, from cache'
     if not allow_download:
         return None, f'{asset} is not vendored and downloading is off'
-    url = (f'https://github.com/{s["project"]}/releases/download/{s["release"]}'
-           f'/AirportItlwm_{s["release"]}_stable_{asset}.kext.zip')
-    dest = cached.parent
     try:
-        dest.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix('.zip')
-        urllib.request.urlretrieve(url, tmp)
-        with zipfile.ZipFile(tmp) as z:
-            z.extractall(dest)
-        tmp.unlink()
-    except (urllib.error.URLError, OSError, zipfile.BadZipFile) as exc:
-        shutil.rmtree(dest, ignore_errors=True)
+        blob = get(url(s, asset))
+    except (urllib.error.URLError, OSError) as exc:
         return None, f'{asset} could not be downloaded ({type(exc).__name__})'
-    # the zip may nest the kext a level down
-    if not cached.exists():
-        found = [p for p in dest.rglob('AirportItlwm.kext') if '__MACOSX' not in str(p)]
-        if not found:
-            return None, f'{asset} download did not contain the kext'
-        return found[0], f'{asset}, downloaded'
-    return cached, f'{asset}, downloaded'
+    got = hashlib.sha256(blob).hexdigest()
+    if got != want:
+        return None, (f'{asset} is not the file that was recorded (expected {want[:12]}, '
+                      f'got {got[:12]}); it was not used')
+    try:
+        kext = _unpack(blob, dest)
+        if kext:
+            note.write_text(want + '\n', encoding='utf-8')
+    except (OSError, zipfile.BadZipFile) as exc:
+        return None, f'{asset} could not be unpacked ({type(exc).__name__})'
+    if not kext:
+        return None, f'{asset} download did not contain the kext'
+    return kext, f'{asset}, downloaded, and the file that was recorded'
+
+
+def pin():
+    """Measure every variant of the release named. Prints; a person records."""
+    s = variant_set()
+    for v in s['variant']:
+        got = hashlib.sha256(_get(url(s, v['asset']))).hexdigest()
+        same = 'recorded' if got == v.get('sha256') else f'recorded is {v.get("sha256")}'
+        print(f'  {v["asset"]:11} {got}  {same}')
 
 
 if __name__ == '__main__':
+    if '--pin' in sys.argv[1:]:
+        pin()
+        sys.exit(0)
     for darwin, minor in ((23, 4), (23, 0), (22, None), (19, None), (24, None), (16, None)):
         path, note = resolve(darwin, minor, allow_download=False)
         print(f'  darwin {darwin}' + (f'.{minor}' if minor is not None else '   ')

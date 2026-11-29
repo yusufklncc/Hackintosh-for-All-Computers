@@ -21,6 +21,10 @@ static class Program
     public static string? ShotsTo;
     public static string ShotsTheme = "dark";
 
+    /// <summary>The theme to start in and leave once the panes are drawn, or null.
+    /// tools/shots.py --themes compares that with one that started in the other.</summary>
+    public static string? ShotsFrom;
+
     /// <summary>A hardware report to show instead of this machine.
     ///
     /// The same thing --machine does for the console: the EFI is usually
@@ -59,6 +63,7 @@ static class Program
             if (args[i] == "--render") RenderTo = args[i + 1];
             if (args[i] == "--shots") ShotsTo = args[i + 1];
             if (args[i] == "--theme") ShotsTheme = args[i + 1];
+            if (args[i] == "--from") ShotsFrom = args[i + 1];
             if (args[i] == "--machine") MachineFile = args[i + 1];
         }
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

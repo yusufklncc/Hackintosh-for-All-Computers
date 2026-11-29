@@ -23,7 +23,7 @@ public partial class App : Application
             desktop.MainWindow = window;
             if (Program.ShotsTo is { } folder)
             {
-                RequestedThemeVariant = Program.ShotsTheme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
+                RequestedThemeVariant = Variant(Program.ShotsFrom ?? Program.ShotsTheme);
                 DispatcherTimer.RunOnce(() => _ = Shots(window, folder, desktop), TimeSpan.FromSeconds(8));
             }
             else if (Program.RenderTo is { } into)
@@ -171,6 +171,24 @@ public partial class App : Application
         }
         try
         {
+            if (Program.ShotsFrom is not null)
+            {
+                // filled first, every pane that draws itself from code, and the
+                // theme changed under them
+                _ = window.ShowBuilder();
+                if ((await window.BuilderAsks("Use what was detected")).Length == 0
+                    || !window.BuilderAnswers("Use it")
+                    || (await window.BuilderAsks("Which macOS")).Length == 0)
+                    throw new InvalidOperationException("the builder did not ask which macOS: " + window.BuilderState());
+                window.BuilderDetails();
+                await Task.Delay(1200);
+                RequestedThemeVariant = Variant(Program.ShotsTheme);
+                await Take("builder");
+                await window.Show("machine");
+                await Take("machine");
+                desktop.Shutdown(0);
+                return;
+            }
             await Take("machine");
             _ = window.ShowBuilder();
             if ((await window.BuilderAsks("Use what was detected")).Length == 0
@@ -202,6 +220,8 @@ public partial class App : Application
             desktop.Shutdown(1);
         }
     }
+
+    static ThemeVariant Variant(string name) => name == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
 
     static void Save(MainWindow window, string into, int scale = 1)
     {

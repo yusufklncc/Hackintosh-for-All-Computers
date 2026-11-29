@@ -180,7 +180,7 @@ EFI hazırlamak internet gerektirmez. Programın bağlantı açtığı anların 
 | Recovery indirince ya da güncel macOS'u sorunca | Apple | Yaklaşık 700 MB; liste |
 | USB stick panelinde **No network** seçilince | Apple, GitHub | Yükleyici listesi, seçtiğiniz yükleyici ve UnPlugged |
 | Bir topluluk sürücüsüne evet deyince | GitHub | Sürümü ve adımlarının indirdikleri, her biri kayıtlı SHA-256 ile |
-| İçerideki derlemenin kapsamadığı bir macOS için Intel Wi-Fi ekleyince | GitHub | O macOS'un AirportItlwm derlemesi |
+| İçerideki derlemenin kapsamadığı bir macOS için Intel Wi-Fi ekleyince | GitHub | O macOS'un AirportItlwm derlemesi; SHA-256'sı kayıtlı olanla aynı değilse reddedilir |
 
 Bir projeyi ya da rapor formunu açmak tarayıcınızdan geçer. Bunların hiçbiri
 makineniz hakkında bir şey göndermez.

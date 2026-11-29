@@ -38,9 +38,6 @@ public partial class MachineView : UserControl
     // the releases the strips run across, oldest to newest darwin
     (int lo, int hi) _scale = (14, 25);
 
-    IBrush? Brush(string key) =>
-        this.TryFindResource(key, ActualThemeVariant, out var b) ? b as IBrush : null;
-
     /// <summary>One part's span of macOS: its name, whether it sets an end of
     /// the machine's range, a strip with the span filled in, and the span in
     /// words underneath.</summary>
@@ -54,19 +51,18 @@ public partial class MachineView : UserControl
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
         head.Children.Add(new TextBlock
         {
-            Text = what, FontSize = 13, Foreground = Brush("Ink"),
+            Text = what, FontSize = 13,
             FontWeight = marks ? FontWeight.SemiBold : FontWeight.Normal,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+        }.Ink("Ink"));
         if (marks)
         {
             var tag = new Border
             {
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 1, 7, 2),
-                Background = Brush("AccentSoft"), VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = sets, FontSize = 10.5, FontWeight = FontWeight.SemiBold,
-                                        Foreground = Brush("Accent") },
-            };
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = sets, FontSize = 10.5, FontWeight = FontWeight.SemiBold }.Ink("Accent"),
+            }.Ground("AccentSoft");
             Grid.SetColumn(tag, 1);
             head.Children.Add(tag);
         }
@@ -80,15 +76,14 @@ public partial class MachineView : UserControl
         };
         strip.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(3), Background = Brush("Chrome"),
+            CornerRadius = new CornerRadius(3),
             [Grid.ColumnSpanProperty] = 3,
-        });
+        }.Ground("Chrome"));
         var span = new Border
         {
             CornerRadius = new CornerRadius(3),
-            Background = marks ? Brush("Accent") : Brush("Muted"),
             Opacity = marks ? 1 : 0.45,
-        };
+        }.Ground(marks ? "Accent" : "Muted");
         Grid.SetColumn(span, 1);
         strip.Children.Add(span);
 
@@ -109,16 +104,15 @@ public partial class MachineView : UserControl
     Control ChipRow(string what, IEnumerable<string> values)
     {
         var row = new StackPanel { Spacing = 6 };
-        row.Children.Add(new TextBlock { Text = what, FontSize = 13, Foreground = Brush("Ink") });
+        row.Children.Add(new TextBlock { Text = what, FontSize = 13 }.Ink("Ink"));
         var chips = new WrapPanel();
         foreach (var v in values)
             chips.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 2, 8, 3),
                 Margin = new Thickness(0, 0, 6, 6), BorderThickness = new Thickness(1),
-                BorderBrush = Brush("Line"), Background = Brush("Surface2"),
-                Child = new TextBlock { Text = v, Classes = { "mono" }, Foreground = Brush("Ink") },
-            });
+                Child = new TextBlock { Text = v, Classes = { "mono" } }.Ink("Ink"),
+            }.Ground("Surface2").Edge("Line"));
         row.Children.Add(chips);
         return row;
     }
@@ -325,9 +319,7 @@ public partial class MachineView : UserControl
         {
             GraphicsWarning.Text = advice.Text;
             GraphicsWarning.IsVisible = true;
-            GraphicsWarning.Foreground = (IBrush?)(
-                this.TryFindResource(advice.Tone == "unknown" ? "Warn" : "Bad",
-                                     ActualThemeVariant, out var brush) ? brush : null);
+            GraphicsWarning.Ink(advice.Tone == "unknown" ? "Warn" : "Bad");
         }
         else
         {

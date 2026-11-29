@@ -93,6 +93,9 @@ public partial class MainWindow : Window
     public Task<string> BuilderAsks(string question, int seconds = 120) =>
         BuilderPane.WaitFor(question, seconds);
 
+    /// <summary>Open the transcript, for the theme check.</summary>
+    public void BuilderDetails() => BuilderPane.OpenDetails();
+
     /// <summary>Answer the open question with the option whose label starts so.</summary>
     public bool BuilderAnswers(string label) => BuilderPane.AnswerForShots(label);
 

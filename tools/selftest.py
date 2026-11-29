@@ -9,6 +9,7 @@ the whole file before a single step runs - which is exactly what happened.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -447,6 +448,81 @@ def xeons_that_name_their_generation():
     cpu = summary.rows(hw)[0]
     check('and the E-2176M laptop is a supported processor on the Machine pane',
           cpu['part'] == 'CPU' and cpu['verdict'] == summary.SUPPORTED, cpu)
+
+
+def a_wifi_download_is_the_file_that_was_recorded():
+    """AirportItlwm runs in the kernel, and it was downloaded unchecked."""
+    import hashlib
+    import io
+    import zipfile
+    import itlwm
+    s = itlwm.variant_set()
+    check('every Wi-Fi build it can download has its SHA-256 recorded',
+          all(re.fullmatch(r'[0-9a-f]{64}', v.get('sha256', '')) for v in s['variant'])
+          and len({v['sha256'] for v in s['variant']}) == len(s['variant']))
+
+    def made(*names):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            for n in names:
+                z.writestr(n, b'x')
+        return buf.getvalue()
+    whole = ('AirportItlwm.kext/Contents/Info.plist', 'AirportItlwm.kext/Contents/MacOS/AirportItlwm')
+    good = made(*whole)
+    real, cache = itlwm.variant_set, itlwm.CACHE
+    asked = []
+
+    def serve(blob):
+        def get(address):
+            asked.append(address)
+            if isinstance(blob, Exception):
+                raise blob
+            return blob
+        return get
+
+    def recorded(blob):
+        fake = dict(s, variant=[dict(v, sha256=hashlib.sha256(blob).hexdigest())
+                                if v['asset'] == 'Ventura' else v for v in s['variant']])
+        itlwm.variant_set = lambda: fake
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            itlwm.CACHE = Path(tmp) / 'cache'
+            left = lambda: sorted(p.name for p in itlwm.CACHE.glob('*')) if itlwm.CACHE.exists() else []  # noqa: E731
+            path, note = itlwm.resolve(22, get=serve(good))
+            check('a file that is not the recorded one is refused, and nothing is kept',
+                  path is None and 'not the file that was recorded' in note and left() == [], (note, left()))
+            # an unchecked copy from before this was checked
+            old = itlwm.CACHE / f'{s["release"]}-Ventura' / 'AirportItlwm.kext'
+            (old / 'Contents').mkdir(parents=True)
+            path, note = itlwm.resolve(22, allow_download=False)
+            check('a cached copy nothing vouches for is not used', path is None, note)
+            path, note = itlwm.resolve(22, get=serve(OSError('no network')))
+            check('nor when there is no network to fetch it again', path is None
+                  and 'could not be downloaded' in note, note)
+            recorded(good)
+            path, note = itlwm.resolve(22, get=serve(good))
+            check('the recorded file is used, from the release that is named', path is not None
+                  and (path / 'Contents/MacOS/AirportItlwm').exists()
+                  and asked[-1].endswith(f'/{s["release"]}/AirportItlwm_{s["release"]}_stable_Ventura.kext.zip'),
+                  (note, asked[-1]))
+            check('and nothing half-made is left beside it', left() == [f'{s["release"]}-Ventura'], left())
+            n = len(asked)
+            path, note = itlwm.resolve(22, get=serve(OSError()))
+            check('the second time it comes from the cache', path is not None and len(asked) == n, note)
+            for blob, what in ((b'not a zip', 'not a zip'), (made('AirportItlwm.kext/Contents/Info.plist'), 'has no driver in it'),
+                               (made(*whole, '../outside'), 'reaches outside its folder')):
+                shutil.rmtree(itlwm.CACHE, ignore_errors=True)
+                recorded(blob)
+                path, note = itlwm.resolve(22, get=serve(blob))
+                check(f'a download that {what} is refused even at the recorded hash',
+                      path is None and left() == [] and not (Path(tmp) / 'outside').exists(), (note, left()))
+            itlwm.variant_set = lambda: dict(s, variant=[{k: x for k, x in v.items() if k != 'sha256'}
+                                                         for v in s['variant']])
+            n = len(asked)
+            path, note = itlwm.resolve(22, get=serve(good))
+            check('and one with no hash recorded is never asked for', path is None and len(asked) == n, note)
+        finally:
+            itlwm.variant_set, itlwm.CACHE = real, cache
 
 
 def detection_gaps():
@@ -1913,9 +1989,14 @@ def genuine_macs():
     builder_src = Path('gui/Views/BuilderView.axaml.cs').read_text(encoding='utf-8')
     check('  and a protocol run sends the rows instead',
           "UI.emit(t='hardware'" in setup_src and 'session.Hardware +=' in builder_src)
-    check('theme colours are looked up from code with the theme named',
-          'TryFindResource(key, ActualThemeVariant' in builder_src
-          and 'TryFindResource(key, out' not in builder_src)
+    # bound, not read: read once, a colour is the theme's it was read in, and
+    # the panes could not be read once the system changed from one to the other
+    by_hand = [f.name for f in sorted(Path('gui/Views').glob('*.cs'))
+               if re.search(r'TryFindResource\(\s*(?:key|"(?!Mono|Sans)|advice)|GetResourceObservable|IBrush\?? Brush\(',
+                            f.read_text(encoding='utf-8'))]
+    check('no view reads a theme colour once and keeps it', not by_hand, by_hand)
+    check('they are bound to the theme, in one place',
+          'new DynamicResourceExtension(key)' in Path('gui/Views/Paint.cs').read_text(encoding='utf-8'))
 
     shown = summary.audio_row({'hda_ids': ['8086:281e']})
     check('an Intel codec alone is the display outputs\' audio, not unsupported sound',
@@ -5185,7 +5266,8 @@ if __name__ == '__main__':
                     trackpad, framebuffer, boot_args, other_machine,
                     undecodable_output, scripted_answers, hardware_summary,
                     device_names, broadcom_wifi, detection_gaps,
-                    xeons_that_name_their_generation, provenance,
+                    xeons_that_name_their_generation,
+                    a_wifi_download_is_the_file_that_was_recorded, provenance,
                     framebuffers, native_device_ids, field_reports, load_order,
                     smbus_trackpad, macos_window, card_readers, third_party,
                     usb_mapping, acpi_tables, the_windows_only_ways_this_broke,

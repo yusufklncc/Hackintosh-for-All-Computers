@@ -98,6 +98,12 @@ note = "'Required for macOS 12 or newer'"
 # a separate 15 MB download per version, so exactly one of them belongs in an
 # EFI. The newest is vendored here; tools/itlwm.py fetches and caches another
 # when a different release is targeted.
+#
+# sha256 is of the release's zip, measured 2026-11-29: GitHub lists no digest
+# for a release this old. Two of the eight could be held against copies that
+# were here before - Sonoma14.4 against the kext vendored on 2026-08-20 and
+# Ventura against one downloaded on 2026-08-26 - and both are the same bytes.
+# `tools/itlwm.py --pin` measures them again when the release moves.
 [[variant_set]]
 role = "wifi"
 match = "AirportItlwm.kext"
@@ -111,42 +117,50 @@ note = "v2.3.0 publishes no build for Sequoia or Tahoe"
 
 [[variant_set.variant]]
 asset = "HighSierra"
+sha256 = "2d30b4ae53a99716f532af81f5a5d54ad5259e9f11933607bb8e6379289cafcd"
 min_darwin = 17
 max_darwin = 17
 
 [[variant_set.variant]]
 asset = "Mojave"
+sha256 = "7abdcfce6052665173635bc895d51eebebc21093c32c7d0099725c7c60497634"
 min_darwin = 18
 max_darwin = 18
 
 [[variant_set.variant]]
 asset = "Catalina"
+sha256 = "68ce60fa7c1f625ba3d07e8ad1b36798e6fffe076f7d0cd021db39b09367d7fb"
 min_darwin = 19
 max_darwin = 19
 
 [[variant_set.variant]]
 asset = "BigSur"
+sha256 = "0d89fe4f515023a81cea16bbc3540d2ceb2d0dc312cc6f1050038e47fea31fdc"
 min_darwin = 20
 max_darwin = 20
 
 [[variant_set.variant]]
 asset = "Monterey"
+sha256 = "da4a7468bb92fbe873513e0cd0d037d367f65051339d73b726d4c40b6167f923"
 min_darwin = 21
 max_darwin = 21
 
 [[variant_set.variant]]
 asset = "Ventura"
+sha256 = "7ea19307ef9ae08991d911e6f1de59e682444e21dbcd6342b5e0a037f19c860e"
 min_darwin = 22
 max_darwin = 22
 
 [[variant_set.variant]]
 asset = "Sonoma14.0"
+sha256 = "d795fc5844e9126f4327c4be5ceae9297ebf8a0977377a28c4a24346643609bb"
 min_darwin = 23
 max_darwin = 23
 note = "for 14.0 to 14.3; 14.4 raised the interface again"
 
 [[variant_set.variant]]
 asset = "Sonoma14.4"
+sha256 = "7ef12a8037eb9bc795828c348f4fa0728b8ade57aa0984b037816ef91c2d5119"
 min_darwin = 23
 max_darwin = 23
 note = "for 14.4 and later, and the copy vendored in this repository"
