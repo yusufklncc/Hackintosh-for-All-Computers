@@ -2572,6 +2572,11 @@ def what_the_guide_holds():
     check('search is set up for both languages',
           re.search(r'search:\s*\n\s*lang:\s*\n\s*- en\s*\n\s*- tr', config))
 
+    look = (guide / 'assets' / 'home.css').read_text(encoding='utf-8')
+    check('and a search shows the pages of the language it is made in',
+          'html[lang="en"] .md-search-result__item:has(> a[href*="/tr/"])' in look
+          and 'html[lang="tr"] .md-search-result__item:not(:has(> a[href*="/tr/"]))' in look)
+
     # pinned, because a theme that moves under the site silently is the same
     # failure as a table that moves under a config
     reqs = Path('guide/requirements.txt').read_text(encoding='utf-8')

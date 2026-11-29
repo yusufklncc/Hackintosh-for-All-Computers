@@ -108,3 +108,11 @@
   .h-grid, .h-says, .h-dl { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .home * { transition: none !important; } }
+
+/* ---- search: both languages are in one index, and somebody reading in one
+ * got the other's pages first. The count above the list is of both, so it
+ * goes with them. ---- */
+html[lang="en"] .md-search-result__item:has(> a[href*="/tr/"]),
+html[lang="tr"] .md-search-result__item:not(:has(> a[href*="/tr/"])) { display: none; }
+.md-search-result__list:not(:empty) { margin-top: 0; }
+.md-search-result__meta:has(+ .md-search-result__list:not(:empty)) { display: none; }
