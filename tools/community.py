@@ -27,6 +27,7 @@ import plistlib
 import re
 import sys
 import tempfile
+import tomllib
 import urllib.error
 import urllib.request
 import zipfile
@@ -424,6 +425,64 @@ def refresh(rows, get=_get, say=print):
         if quotes_moved:
             say(f'  {p["name"]}: left for a person - what it says has changed')
     return rows, changed, left
+
+
+def _comments(text):
+    """The comment lines of a registry, in order. A `#` inside a value is not one:
+    every value is written on one line of its own, after its key."""
+    return [line for line in text.splitlines() if line.lstrip().startswith('#')]
+
+
+def rewritten(text, rows):
+    """The registry's text with the rows' changed fields in it, and nothing else.
+
+    The table is written by hand, comments and all: why a driver is shown is said
+    beside it, not in a field. So a refresh replaces the lines of the fields that
+    moved. Serialising the whole tree again drops every comment below the header,
+    which the round trip through tomllib cannot see - it does not read them.
+
+    Raises rather than return a text that does not read back as the rows, or
+    that lost a comment."""
+    had = tomllib.loads(text)['project']
+    if [p['repo'] for p in had] != [p['repo'] for p in rows]:
+        raise ValueError('the registry and the rows do not list the same projects')
+    lines, out, n = text.splitlines(), [], -1
+    own = False                     # inside [[project]] itself, not a table of it
+    pending, last = {}, 0           # fields still to write, and where a new one goes
+
+    def close():
+        added = [f'{k} = {ocgen._scalar(v)}' for k, v in pending.items()]
+        out[last:last] = added
+        pending.clear()
+
+    for line in lines:
+        if line.startswith('['):
+            if own:
+                close()
+            own = line.strip() == '[[project]]'
+            if own:
+                n += 1
+                pending = {k: v for k, v in rows[n].items() if had[n].get(k) != v}
+                if any(isinstance(v, dict) or (isinstance(v, list) and any(
+                        isinstance(x, dict) for x in v)) for v in pending.values()):
+                    raise ValueError(f'{rows[n]["repo"]}: a table changed, and only a person writes those')
+            out.append(line)
+            last = len(out)
+            continue
+        key = line.split(' = ', 1)[0]
+        if own and key in pending and ' = ' in line:
+            line = f'{key} = {ocgen._scalar(pending.pop(key))}'
+        out.append(line)
+        if own and ' = ' in line and not line.startswith('#'):
+            last = len(out)
+    if own:
+        close()
+    new = '\n'.join(out) + '\n'
+    if tomllib.loads(new)['project'] != rows:
+        raise ValueError('the rewritten registry does not read back as what was refreshed')
+    if _comments(new) != _comments(text):
+        raise ValueError('a comment would be lost from the registry')
+    return new
 
 
 # --- into an EFI, when somebody picks one -------------------------------------
@@ -993,8 +1052,13 @@ def main(argv=None):
         rows = projects()
         rows, changed, left = refresh(rows)
         if a.refresh and changed:
-            head = TABLE.read_text(encoding='utf-8').split('[[project]]')[0].rstrip('\n')
-            ocgen.write_toml(TABLE, {'project': rows}, head)
+            try:
+                text = rewritten(TABLE.read_text(encoding='utf-8'), rows)
+            except ValueError as exc:
+                # on stdout: the weekly run puts that in its pull request
+                print(f'  nothing written to {TABLE}: {exc}')
+                return 1
+            TABLE.write_text(text, encoding='utf-8')
             print(f'  wrote {TABLE}')
         return 1 if (left and not a.refresh) else 0
     if a.machine:

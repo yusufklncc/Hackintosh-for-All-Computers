@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -3530,6 +3531,42 @@ def the_community_registry():
                                              say=lambda *_: None)
     check('  and a changed sentence holds everything back for a person',
           left and rows3[0]['release'] == by['AMDRadeonRDNA4']['release'], left)
+    # and what a person wrote beside a project stays: the weekly refresh once
+    # serialised the table again and dropped every comment below its header
+    text = community.TABLE.read_text(encoding='utf-8')
+    said = community._comments(text)
+    fresh = [dict(q) for q in rows]
+    check('a refresh that moves nothing leaves the registry as it is, to the byte',
+          community.rewritten(text, [dict(q) for q in rows]) == text)
+    for q in fresh:
+        if q.get('release'):
+            q.update(release='v99', sha256='f' * 64, ids=['8086:0001'], archived=True)
+    made = community.rewritten(text, fresh)
+    check('a refresh keeps every comment, in the header and beside the projects',
+          community._comments(made) == said
+          and any('#' == line[0] for line in text.split('[[project]]', 1)[1].splitlines() if line))
+    check('  and each stays above the line it is about',
+          all(made.splitlines()[i + 1].split(' = ')[0] == line_after for i, line_after in (
+              (made.splitlines().index(c), text.splitlines()[text.splitlines().index(c) + 1].split(' = ')[0])
+              for c in said if said.count(c) == 1)))
+    check('  and writes what moved, a field it did not have included',
+          tomllib.loads(made)['project'] == fresh)
+    changed_lines = sum(a != b for a, b in zip(
+        text.splitlines(), community.rewritten(text, [dict(q, release='v99') if q['name'] == 'AppleIGC'
+                                                      else dict(q) for q in rows]).splitlines()))
+    check('  and touches only the line of the field that moved', changed_lines == 1, changed_lines)
+    def refuses(body, to):
+        try:
+            community.rewritten(body, to)
+        except (ValueError, KeyError):
+            return True
+        return False
+    check('  and refuses a field it cannot place rather than write half of it',
+          refuses(text, [dict(rows[0], recipe={'add': ['x']})] + [dict(q) for q in rows[1:]])
+          and refuses(text, [dict(q) for q in rows[1:]]))
+    src = Path('tools/community.py').read_text(encoding='utf-8')
+    check('  and is the way the refresh writes', 'write_toml(TABLE' not in src
+          and 'rewritten(TABLE.read_text' in src)
     check('a vendor-wide mask is not read as an id list',
           community.kext_ids.__doc__ and 'ffff' in Path('tools/community.py').read_text())
 
