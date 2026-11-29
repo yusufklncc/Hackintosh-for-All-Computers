@@ -3567,6 +3567,35 @@ def the_community_registry():
     src = Path('tools/community.py').read_text(encoding='utf-8')
     check('  and is the way the refresh writes', 'write_toml(TABLE' not in src
           and 'rewritten(TABLE.read_text' in src)
+    # a project's own warning, where there is one, is on the screen with the rest
+    warned = {q['name']: q['warning'] for q in community.document()['projects'] if q['warning']}
+    check('RTLAirLink says only the RTL8852BE was verified, on its card',
+          'RTL8852BE' in warned.get('RTLAirLink', '') and 'untested' in warned['RTLAirLink'], warned)
+    check('  and every project with a warning has it there, without the page\'s marks',
+          set(warned) == {q['name'] for q in rows if q.get('caveat') and q.get('quote')}
+          and not any('**' in w or '`' in w for w in warned.values()), warned)
+    rtl = [community.line(q, card) for q, card, _ in community.devices_for(['10ec:c852'])]
+    check('  and an RTL8852CE, which it was not run on, is told so in the Machine pane',
+          [('Its own warning' in text) for text in rtl] == [False, True], rtl)
+    shown = [r['note'] for r in summary.rows(dict(
+        realtek, pci_ids=[i for i in realtek['pci_ids'] if i != '10ec:b852'] + ['10ec:c852']))
+        if r['part'] == 'Wi-Fi' and r['verdict'] == summary.THIRD_PARTY]
+    check('  in the note, which is the part of a row the window draws',
+          [('RTL8852BE' in n and 'Its own warning' in n) for n in shown] == [False, True], shown)
+    check('  a project that gives no warning is given none',
+          'warning' not in community.line(by['AirPort_RTW89']) and community.warning({'caveat': 'x'}) == '')
+    pane = Path('gui/Views/DevicesView.axaml').read_text(encoding='utf-8')
+    check('  and the card draws it', 'Text="{Binding Warning}"' in pane and 'IsVisible="{Binding HasWarning}"' in pane
+          and '"warning"' in Path('gui/Engine/Inventory.cs').read_text(encoding='utf-8'))
+    nvidia = dict(by['NullMoth NVIDIA driver'])
+    def without(url, accept=None):
+        if 'raw.githubusercontent' in url:
+            return nvidia['quote'].encode()
+        return get(url)
+    _, _, left = community.refresh([nvidia], get=without, say=lambda *_: None)
+    check('  and it is looked for on the page every week, listed as quoted or not',
+          any('caveat' in what for _, what in left), left)
+
     # which release it may take by itself: what the weekly run of 2026-11-23 and
     # a run on the 30th picked, with the files those releases really carry
     def rel(tag, *names, pre=False):

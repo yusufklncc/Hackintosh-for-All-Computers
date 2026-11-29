@@ -1,7 +1,7 @@
 {
  "report": "tools/fixtures/thinkpad-e570.json",
  "opencore": "1.0.8",
- "window": "3a48d577996994e16043f84b9e23a1b8249eaef72a4b5e66fe6610569a1e6cd7",
+ "window": "c72d6761c387c8bb28c4e6b42803f3aa77ca5e9c28d8b1c5de4b144b8f19168f",
  "files": {
   "machine.png": "2574783f462f8123c1b7444c4b01503f39911646d8f69815a6728c1cc848206e",
   "machine-light.png": "4e305cc0bd9f357887719ce666cb387fef2e2901249de97ef50c39b0d74757e0",
@@ -13,11 +13,11 @@
   "usb-light.png": "1b3dca629d7e2e217eab71cd6f10b059ceb9e2de39f68271608ef5314b06673e",
   "hardware.png": "f2b411cee9febdb09a88b6ef4880a49486b69b45bc918178f83105e12f0b06db",
   "hardware-light.png": "1753e515e3458f45cea5769e22ca981a370dc639284339b438cdd0ad7e1c2f87",
-  "community.png": "3972cef5df4f59840af9a844ff61dd81a3efa3d5d0ae5f642eaeef31eab3a822",
-  "community-light.png": "6bb2f32cac9a1bd85b48221d2083f76b2d0785543cd209d147cc4a9c5f2669b2",
+  "community.png": "a0a4363f9da7b2f5c581282c4268a2619b8f0ab1dbec88cff5a38b89ed000d3b",
+  "community-light.png": "47b50f15056e6595cfebbd9783d2a9843e215f6bc933e477e6db6e01027f5529",
   "kexts.png": "cd78bceb0d49aa3262f80c98ad464d6b2239e8ba5ca41654a95f81be7f5c010b",
   "kexts-light.png": "857307c05b33e8ed70e92140979a523a091fc5f3e4e8c34306c51d8fc5b8f561",
-  "about.png": "2e276c8c5a3b6be23a468175c2daa9fe1ae0aa8fb53ceeaa5779a0234733a6a9",
-  "about-light.png": "1e010eefcc2374d7c8dd99b81b30d57b0a0e8a99d67378ef4395c9e831dd7f4a"
+  "about.png": "7d89c1b2e78d1a4c7bc57ed4bd49638a1846dba56a5652e47e0df89bca81d0d2",
+  "about-light.png": "13678a18918efbbd65113f0132da82c403f769b3d44d2a6f2b6fb34d6aa5c107"
  }
 }

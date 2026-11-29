@@ -169,6 +169,9 @@
                     <TextBlock Text="{Binding Said}" FontSize="12.5" FontStyle="Italic"
                                TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
                                IsVisible="{Binding HasSaid}" />
+                    <!-- what it warns of itself, beside what it says it does -->
+                    <TextBlock Text="{Binding Warning}" FontSize="12.5" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Warn}" IsVisible="{Binding HasWarning}" />
                     <TextBlock Text="{Binding Facts}" Classes="mono" FontSize="12"
                                TextWrapping="Wrap" Foreground="{DynamicResource Faint}" />
                     <TextBlock Text="{Binding Macos}" FontSize="12.5" TextWrapping="Wrap"

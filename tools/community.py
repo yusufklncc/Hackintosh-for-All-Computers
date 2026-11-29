@@ -132,6 +132,22 @@ def features_for(hw, matched=()):
     return out
 
 
+def warning(p):
+    """A project's own warning as a front end shows it: its words, without the
+    marks its page sets them in. '' when it gives none - or gives nothing else,
+    and `said` already carries it."""
+    if not p.get('quote'):
+        return ''
+    return re.sub(r'\*\*|`', '', p.get('caveat') or '').strip()
+
+
+def noted(p):
+    """The same for a screen with columns: the Machine pane draws a row's note
+    and never its sentence, so a warning kept to the sentence is not seen there."""
+    warns = f'. Its own warning: "{warning(p)}"' if warning(p) else ''
+    return f"{p['name']}, {p['stage']}{warns}"
+
+
 def line(p, card=None):
     """One sentence for a front end: what it is, how far, in whose words."""
     tested = ''
@@ -145,7 +161,8 @@ def line(p, card=None):
              f"It goes in the EFI by the project's own steps ({p.get('how', '')}); nothing here adds it")
     said = (p.get('macos') or '').strip().rstrip('.')
     level = {'written': ', AI-written', 'assisted': ', AI-assisted'}.get(ai_level(p)[0], '')
-    return f"{p['name']} ({p['stage']}{tested}{level}) - {said}. {where}. {p['repo']}"
+    warns = f' Its own warning: "{warning(p)}"' if warning(p) else ''
+    return f"{p['name']} ({p['stage']}{tested}{level}) - {said}. {where}.{warns} {p['repo']}"
 
 
 def for_machine(hw):
@@ -209,6 +226,7 @@ def document(hw=None):
             'install': p.get('install', ''), 'licence': p.get('licence', ''),
             'release': p.get('release') or '', 'macos': p.get('macos', ''),
             'said': p.get('quote') or p.get('caveat') or '',
+            'warning': warning(p),
             'covers': p.get('covers', ''), 'how': p.get('how', ''),
             'needs': p.get('needs', ''), 'conflicts': p.get('conflicts', []),
             'devices': len(ids), 'ids': ids[:8],
@@ -367,7 +385,9 @@ def check(p, get=_get):
         # only what is recorded as the project's own words: the two GPU drivers
         # carried over keep a summary in `macos`, and a summary is never on
         # the page it summarises
-        for key in p.get('quoted', ['quote']):
+        # and the warning, wherever there is one: the window shows it as theirs
+        quoted = p.get('quoted', ['quote'])
+        for key in quoted + ['caveat'] * ('caveat' not in quoted):
             if p.get(key) and p[key] not in page:
                 out.append((f'the {key} sentence is no longer on {where}', None))
     if p.get('ai') and p.get('ai_source'):

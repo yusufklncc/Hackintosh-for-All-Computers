@@ -404,8 +404,8 @@ install = "efi"
 licence = "MIT"
 release = ""
 unreleased = true
-commit = "360863e15eae468f57eab7f6420b3be1ee40bf5d"
-source = "README.en.md"
+commit = "387fe3cfdc3e04741ccf715a34b17d485a2750e6"
+source = "README.md"
 macos = "**macOS 26.7.2 (25G332)** and **26.7.3 (25G342)**"
 min_darwin = 25
 max_darwin = 25
@@ -415,7 +415,7 @@ requires_cpu = ["alder-lake", "raptor-lake"]
 conflicts = ["CpuTopologyRebuild.kext"]
 how = "a reference binary in the repository, no release yet"
 ai_files = []
-ai_commits = [7, 10]
+ai_commits = [17, 20]
 ai_tools = ["Claude"]
 
 [[project]]

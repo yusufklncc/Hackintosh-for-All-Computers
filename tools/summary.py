@@ -337,7 +337,7 @@ def network_rows(hw):
             for p, card, ident in _community(role, hw):
                 out.append(row(label, names.get(ident) or p.get('covers') or ident,
                                THIRD_PARTY, community.line(p, card), ids=[ident],
-                               note=f"{p['name']}, {p['stage']}"))
+                               note=community.noted(p)))
         elif hw.get('system') == 'Darwin':
             # the registry named every device it has, and none of them is this
             out.append(row(label, 'none', ABSENT, 'this Mac has no such device'))
@@ -491,7 +491,7 @@ def addon_rows(hw):
     Each one says what it needs, and this only lists the ones whose need is
     met here - experimental, never added unasked."""
     return [row('Add-on', p['name'], THIRD_PARTY, community.line(p),
-                note=f"{p['name']}, {p['stage']}")
+                note=community.noted(p))
             for p in community.features_for(hw)]
 
 

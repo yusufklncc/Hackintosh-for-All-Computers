@@ -296,6 +296,8 @@ public sealed class CommunityProject
     [JsonPropertyName("release")] public string Release { get; set; } = "";
     [JsonPropertyName("macos")] public string Macos { get; set; } = "";
     [JsonPropertyName("said")] public string Said { get; set; } = "";
+    // its own warning, in its words; empty where it gives none
+    [JsonPropertyName("warning")] public string Warning { get; set; } = "";
     [JsonPropertyName("covers")] public string Covers { get; set; } = "";
     [JsonPropertyName("how")] public string How { get; set; } = "";
     [JsonPropertyName("needs")] public string Needs { get; set; } = "";

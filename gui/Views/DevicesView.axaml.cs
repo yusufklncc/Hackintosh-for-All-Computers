@@ -102,6 +102,8 @@ public sealed class CommunityItem
         Covers = p.Covers;
         Said = p.Said.Length > 0 ? $"\u201c{p.Said.Replace("**", "").Trim()}\u201d" : "";
         HasSaid = Said.Length > 0;
+        Warning = p.Warning.Length > 0 ? $"Its own warning: \u201c{p.Warning}\u201d" : "";
+        HasWarning = Warning.Length > 0;
         // what can be shown about how it was written, labelled for what it is
         AiBadge = p.AiLevel switch { "written" => "AI-written", "assisted" => "AI-assisted", _ => "" };
         HasAi = AiBadge.Length > 0;
@@ -154,6 +156,8 @@ public sealed class CommunityItem
     public string Covers { get; }
     public string Said { get; }
     public bool HasSaid { get; }
+    public string Warning { get; }
+    public bool HasWarning { get; }
     public bool HasAi { get; }
     public string AiBadge { get; }
     public string AiWhy { get; }
