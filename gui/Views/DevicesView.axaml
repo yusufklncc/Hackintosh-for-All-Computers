@@ -138,7 +138,7 @@
         </WrapPanel>
         <TextBlock Name="CommunityCount" Classes="mono" FontSize="12"
                    Foreground="{DynamicResource Faint}" />
-        <TextBlock Classes="eyebrow" Text="EXPERIMENTAL, BY THEIR OWN ACCOUNT" />
+        <TextBlock Classes="eyebrow" Text="RECOMMENDED FIRST, THEN EXPERIMENTAL BY THEIR OWN ACCOUNT" />
         <ItemsControl Name="Shown">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
@@ -155,7 +155,8 @@
                       <Border Classes="pill" Margin="0,0,6,4" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Role}" />
                       </Border>
-                      <Border Classes="pill warn" Margin="0,0,6,4" VerticalAlignment="Center">
+                      <Border Classes="pill" Classes.ok="{Binding IsRecommended}"
+                              Classes.warn="{Binding !IsRecommended}" Margin="0,0,6,4" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Stage}" />
                       </Border>
                       <Border Classes="pill" Margin="0,0,6,4" VerticalAlignment="Center"

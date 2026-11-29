@@ -148,6 +148,8 @@ public sealed class CommunityItem
     public string Haystack { get; }
     public string Role { get; }
     public string Stage { get; }
+    /// <summary>Somebody named has run it: data/field.toml says who and on what.</summary>
+    public bool IsRecommended => Stage == "recommended";
     public string Url { get; }
     public string Covers { get; }
     public string Said { get; }
@@ -313,7 +315,8 @@ public partial class DevicesView : UserControl
         CommunityBlurb.Text =
             "Drivers and add-ons nobody here wrote, for hardware this EFI has no answer "
             + "for or for things macOS never did on a PC. Each one is experimental by its "
-            + "own account; every sentence on a card is the project's own, at the commit "
+            + "own account unless it is marked recommended, which means somebody named ran "
+            + "it; every sentence on a card is the project's own, at the commit "
             + "recorded, and the device ids are read from its kext. A machine that has one "
             + "of these devices is told so on the Machine pane, beside Apple's answer and "
             + "never instead of it. AI-written means the project says its code was written "

@@ -1471,7 +1471,7 @@ def community_step(hw, darwin, a):
     if not offers:
         return None
     print(f'\n{BOLD}Community drivers for this machine{RESET}')
-    print(f'      {DIM}Somebody else\'s, experimental by their own account. None of '
+    print(f'      {DIM}Somebody else\'s: experimental by its own account unless it says recommended,\n      which means somebody named ran it. None of '
           f'them is needed for this EFI to boot,\n      and none goes in unless you say '
           f'yes. A yes downloads it from GitHub, at a recorded hash.{RESET}')
     picks = []
@@ -1507,7 +1507,7 @@ def community_step(hw, darwin, a):
             if p['name'].lower() in named:
                 picks.append(p)
             continue
-        yes = f'Yes, add it (experimental{", " + badge if badge else ""})'
+        yes = f'Yes, add it ({p["stage"]}{", " + badge if badge else ""})'
         if ask(0, 0, f'Add {p["name"]} to this EFI?',
                [('no', 'No, leave it out'), ('yes', yes)]) == 'yes':
             picks.append(p)

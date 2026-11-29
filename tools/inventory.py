@@ -312,8 +312,8 @@ def about():
         # things. Anything that opens a connection at run time goes here; the
         # README and the guide are checked against it.
         'offline': True,
-        'network': ('when it opens, one question to GitHub: whether a newer '
-                    'build is out (the switch is above). And when you ask for '
+        'network': ('when it starts, one question to GitHub: whether a newer '
+                    'build is out (switched off below). And when you ask for '
                     'it: that update; the recovery installer, and which macOS '
                     'Apple is serving today; the list of full installers and '
                     'the one you pick, from Apple, with UnPlugged from GitHub; '

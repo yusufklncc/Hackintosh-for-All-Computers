@@ -68,17 +68,21 @@ advice are about it too.
 
 [Building for another machine :material-arrow-right:](another-machine.md){ .md-button }
 
-![The Machine pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png)
+![The Machine pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png#only-dark)
+![The Machine pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine-light.png#only-light)
 
 ### EFI
 
-Asks the questions and writes the EFI folder. It answers none of them for you:
-where the machine can tell it something the option is marked *detected*, and you
-still choose.
+Asks the questions, one at a time, and writes the EFI folder. Where the machine
+can tell it something the option is marked *detected* and you still choose; the
+two expert questions take the detected answer unless **Advanced** is ticked. Any
+answer can be gone back to, and it ends with what was written and what is left
+to do by hand.
 
 [Get your EFI :material-arrow-right:](efi.md){ .md-button }
 
-![The EFI pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder.png)
+![The EFI pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder.png#only-dark)
+![The EFI pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder-light.png#only-light)
 
 ### USB stick
 
@@ -105,7 +109,8 @@ It lists removable disks only, never the one the computer booted from, erases
 in the layout the chosen way needs, and asks for the disk by its own name
 before it starts.
 
-![The USB stick pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png)
+![The USB stick pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png#only-dark)
+![The USB stick pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb-light.png#only-light)
 
 ### Compatible Hardware
 
@@ -116,19 +121,29 @@ the builder would do.
 
 Its **Community** tab is the other half: drivers and add-ons nobody here wrote,
 one card each - what the project covers and says about itself, its release and
-licence, what it needs and what it cannot sit beside, and a link to it. *Built
-with AI* is shown only where a project says so itself. See
+licence, who uploaded the file, what it needs and what it cannot sit beside.
+*AI-written* and *AI-assisted* are shown with what they rest on, and **Report
+how it ran** opens an issue with your processor and matching device ids filled
+in, for you to read before sending. Recommended means somebody named has run it;
+the rest are experimental by their own account. See
 [Drivers somebody else is writing](compatibility.md#drivers-somebody-else-is-writing).
 
-![The Compatible Hardware pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware.png)
+![The Community tab](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community.png#only-dark)
+![The Community tab](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community-light.png#only-light)
+
+![The Compatible Hardware pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware.png#only-dark)
+![The Compatible Hardware pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware-light.png#only-light)
 
 ### Kexts
 
 Lists the 42 kexts that ship inside the program, with the project each comes
 from, its version, its licence, and how many device ids it claims - read out of
-the kexts themselves rather than from a list somebody kept.
+the kexts themselves rather than from a list somebody kept. They are filed by
+what they are for, and one that matches no device says what it does in its own
+project's words.
 
-![The Kexts pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts.png)
+![The Kexts pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts.png#only-dark)
+![The Kexts pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts-light.png#only-light)
 
 ### About
 
@@ -150,7 +165,8 @@ not ask to allow it again. The check at start can be switched off there, and
 On a Mac the program keeps what it makes in `Documents/Hackintosh EFI Builder`
 rather than inside the app, which an update replaces whole.
 
-![The About pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png)
+![The About pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png#only-dark)
+![The About pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about-light.png#only-light)
 
 ## When it goes online
 

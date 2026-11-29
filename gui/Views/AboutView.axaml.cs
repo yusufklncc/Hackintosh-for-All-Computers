@@ -170,7 +170,7 @@ public partial class AboutView : UserControl
                      + "travel inside it. The tables below were fetched once, by the "
                      + "tool named beside each, and committed."
                      + (about.Network is { } once
-                        ? $" It opens a connection {once}."
+                        ? $" It goes online {once}."
                         : "");
         Licence.Text = (about.Licence is { } licence ? licence + ". " : "")
                      + (about.Repo ?? "");

@@ -30,6 +30,10 @@ public static class Places
     {
         get
         {
+            // the pictures on the site show this path, and it is nobody's home
+            if (Program.ShotsTo is not null)
+                return Path.Combine(OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp",
+                                    "Hackintosh EFI Builder");
             if (Bundle is null) return AppContext.BaseDirectory;
             var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var folder = Path.Combine(documents, "Hackintosh EFI Builder");

@@ -31,7 +31,7 @@ public partial class MainWindow : Window
         StickPane.StickMade += () => StickDone.IsVisible = true;
         // once, at the start, unless switched off or drawing a screenshot: a
         // render pass asking GitHub would make every build depend on it
-        if (Program.RenderTo is null && Updater.Settings.CheckAtStart)
+        if (Program.RenderTo is null && Program.ShotsTo is null && Updater.Settings.CheckAtStart)
             _ = AboutPane.CheckForUpdate(quiet: true);
     }
 
@@ -88,6 +88,13 @@ public partial class MainWindow : Window
 
     /// <summary>Go back to a question of the finished run, for the screenshot pass.</summary>
     public Task<string> BuilderBackTo(int question) => BuilderPane.BackForRender(question);
+
+    /// <summary>The builder's question, waited for; "" when none came.</summary>
+    public Task<string> BuilderAsks(string question, int seconds = 120) =>
+        BuilderPane.WaitFor(question, seconds);
+
+    /// <summary>Answer the open question with the option whose label starts so.</summary>
+    public bool BuilderAnswers(string label) => BuilderPane.AnswerForShots(label);
 
     /// <summary>Show one pane by name, for the screenshot pass.</summary>
     public async Task Show(string pane)

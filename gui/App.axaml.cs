@@ -21,7 +21,12 @@ public partial class App : Application
         {
             var window = new MainWindow();
             desktop.MainWindow = window;
-            if (Program.RenderTo is { } into)
+            if (Program.ShotsTo is { } folder)
+            {
+                RequestedThemeVariant = Program.ShotsTheme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
+                DispatcherTimer.RunOnce(() => _ = Shots(window, folder, desktop), TimeSpan.FromSeconds(8));
+            }
+            else if (Program.RenderTo is { } into)
                 // long enough for the engine to answer and the first frame to
                 // settle; a picture taken mid-layout is a picture of nothing
                 DispatcherTimer.RunOnce(() => Capture(window, into, desktop),
@@ -149,11 +154,60 @@ public partial class App : Application
         }, TimeSpan.FromSeconds(1));
     }
 
-    static void Save(MainWindow window, string into)
+    /// <summary>The pictures the README and the site show, one per pane.
+    ///
+    /// A pane that did not get where its picture needs it to be ends the run
+    /// with a message and a code, so a picture of a half-drawn pane is never
+    /// the one that is kept.</summary>
+    async Task Shots(MainWindow window, string folder, IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var size = new PixelSize(Math.Max(1, (int)window.ClientSize.Width),
-                                 Math.Max(1, (int)window.ClientSize.Height));
-        using var bitmap = new RenderTargetBitmap(size, new Vector(96, 96));
+        // wherever the pointer happens to be over the window, it lights nothing
+        window.IsHitTestVisible = false;
+        var suffix = Program.ShotsTheme == "light" ? "-light.png" : ".png";
+        async Task Take(string name)
+        {
+            await Task.Delay(1200);
+            Save(window, System.IO.Path.Combine(folder, name + suffix), 2);
+        }
+        try
+        {
+            await Take("machine");
+            _ = window.ShowBuilder();
+            if ((await window.BuilderAsks("Use what was detected")).Length == 0
+                || !window.BuilderAnswers("Use it")
+                || (await window.BuilderAsks("Which macOS")).Length == 0)
+                throw new InvalidOperationException("the builder did not ask which macOS: " + window.BuilderState());
+            await Take("builder");
+            if (!window.BuilderAnswers("Ventura"))
+                throw new InvalidOperationException("Ventura was not offered");
+            var ended = await window.DriveBuilder();
+            if (!ended.StartsWith("rc=0 Written", StringComparison.Ordinal))
+                throw new InvalidOperationException("the build did not finish: " + ended);
+            await Task.Delay(3000);
+            await Take("built");
+            await window.Show("recovery");
+            Console.WriteLine(await window.ListRecoveries());
+            await Take("usb");
+            foreach (var (pane, name) in new[] { ("devices", "hardware"), ("community", "community"),
+                                                 ("kexts", "kexts"), ("about", "about") })
+            {
+                await window.Show(pane);
+                await Take(name);
+            }
+            desktop.Shutdown(0);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("shots: " + e.Message);
+            desktop.Shutdown(1);
+        }
+    }
+
+    static void Save(MainWindow window, string into, int scale = 1)
+    {
+        var size = new PixelSize(Math.Max(1, (int)window.ClientSize.Width) * scale,
+                                 Math.Max(1, (int)window.ClientSize.Height) * scale);
+        using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
         bitmap.Render(window);
         bitmap.Save(into);
         Console.WriteLine($"wrote {into} at {size.Width}x{size.Height}");

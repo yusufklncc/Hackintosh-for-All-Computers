@@ -1,0 +1,102 @@
+{#- The front page. The words are in index.md and index.tr.md, under `home`;
+    this is only where they go, so the two languages cannot drift in shape. -#}
+{% extends "main.html" %}
+{% set t = page.meta.home %}
+{% set f = config.extra.facts %}
+{% set at = t.prefix %}
+{% set get = "https://github.com/yusufklncc/Hackintosh-for-All-Computers/releases/latest/download/" %}
+{% macro shot(name, alt, cls="") -%}
+<span class="h-shot {{ cls }}"><img src="{{ ('assets/app/' ~ name ~ '.png') | url }}#only-dark" width="2360" height="1560" alt="{{ alt }}" loading="lazy"><img src="{{ ('assets/app/' ~ name ~ '-light.png') | url }}#only-light" width="2360" height="1560" alt="{{ alt }}" loading="lazy"></span>
+{%- endmacro %}
+
+{% block hero %}
+<div class="home">
+  <section class="h-hero">
+    <div class="h-wrap">
+      <a class="h-pill" href="https://github.com/yusufklncc/Hackintosh-for-All-Computers/releases/latest"><b>v{{ f.opencore }}</b><span>{{ t.pill }}</span></a>
+      <h1>{{ t.title }}</h1>
+      <p class="h-lede">{{ t.lede }}</p>
+      <div class="h-ctas">
+        <a class="h-btn h-primary" href="#download" id="h-get" data-on="{{ t.get_for }}">{{ t.get }}</a>
+        <a class="h-btn" href="{{ (at ~ 'app/') | url }}">{{ t.read }}</a>
+      </div>
+      <p class="h-meta">OpenCore {{ f.opencore }} · {{ t.meta }}</p>
+      <p class="h-note">{{ t.note }}</p>
+      {{ shot("machine", t.alt_machine, "h-big") }}
+      <dl class="h-stats">
+        {% for n, what in [(f.devices, t.stat_devices), (f.kexts, t.stat_kexts), (f.configs, t.stat_configs), (f.community, t.stat_community)] %}
+        <div><dd>{{ n }}</dd><dt>{{ what }}</dt></div>
+        {% endfor %}
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <div class="h-wrap">
+      <header class="h-head"><h2>{{ t.steps_title }}</h2><p>{{ t.steps_lede }}</p></header>
+      {% for s in t.steps %}
+      <div class="h-step">
+        <div><span class="h-n">{{ loop.index }}</span><h3>{{ s.title }}</h3><p>{{ s.text }}</p><a class="h-more" href="{{ (at ~ s.link) | url }}">{{ s.more }}</a></div>
+        {{ shot(s.shot, s.alt, "h-near" if s.near else "") }}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="h-band">
+    <div class="h-wrap">
+      <header class="h-head"><h2>{{ t.does_title }}</h2></header>
+      <div class="h-grid">
+        {% for c in t.does %}
+        <div class="h-card"><h3>{{ c.title }}</h3><p>{{ c.text }}</p>{% if c.link %}<a class="h-more" href="{{ (at ~ c.link) | url }}">{{ c.more }}</a>{% endif %}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="h-wrap">
+      <header class="h-head"><h2>{{ t.says_title }}</h2><p>{{ t.says_lede }}</p></header>
+      <div class="h-says">
+        {% for c in t.says %}
+        <div class="h-card"><span class="h-badge h-{{ c.tone }}">{{ c.badge }}</span><p>{{ c.text }}</p></div>
+        {% endfor %}
+      </div>
+      <p class="h-foot">{{ t.sources | replace("{derived}", f.tally.derived | string) | replace("{measured}", f.tally.measured | string) | replace("{quoted}", f.tally.quoted | string) | replace("{reported}", f.tally.reported | string) | replace("{none}", f.tally.none | string) }}</p>
+    </div>
+  </section>
+
+  <section class="h-band">
+    <div class="h-wrap h-step">
+      <div><h2>{{ t.community_title }}</h2><p>{{ t.community_text | replace("{n}", f.community | string) }}</p><a class="h-more" href="{{ (at ~ t.community_link) | url }}">{{ t.community_more }}</a></div>
+      {{ shot("community", t.alt_community) }}
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="h-wrap">
+      <header class="h-head"><h2>{{ t.download_title }}</h2><p>{{ t.download_lede }}</p></header>
+      <div class="h-grid h-dl">
+        {% for d in t.downloads %}
+        <a class="h-card" href="{{ get ~ d.file }}"><h3>{{ d.title }}</h3><p>{{ d.text }}</p><code>{{ d.file }}</code></a>
+        {% endfor %}
+      </div>
+      <p class="h-foot">{{ t.blocked }} <a href="{{ (at ~ 'blocked/') | url }}">{{ t.blocked_more }}</a>. {{ t.online }} <a href="{{ (at ~ t.online_link) | url }}">{{ t.online_more }}</a>.</p>
+    </div>
+  </section>
+</div>
+<script>
+  // the button names this system and goes straight to its package; on a Mac,
+  // where the processor cannot be told from here, it goes to the two of them
+  (function () {
+    var b = document.getElementById("h-get"), p = navigator.userAgent;
+    if (!b || /Android|iPhone|iPad/.test(p)) return;
+    var on = /Windows/.test(p) ? ["Windows", "HackintoshEFIBuilder-win-x64.zip"]
+           : /Mac OS X/.test(p) ? ["macOS", ""]
+           : /Linux/.test(p) ? ["Linux", "HackintoshEFIBuilder-linux-x64.AppImage"] : null;
+    if (!on) return;
+    b.textContent = b.dataset.on.replace("{os}", on[0]);
+    if (on[1]) b.href = "{{ get }}" + on[1];
+  })();
+</script>
+{% endblock %}

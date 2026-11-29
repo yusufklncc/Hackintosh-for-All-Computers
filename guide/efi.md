@@ -7,9 +7,22 @@ title: Get your EFI
 Open the **EFI** pane and press start. It asks a handful of questions and
 writes the folder.
 
-Where it can read the answer off your machine it says so next to the question,
-but it never picks for you - detection can be wrong, and a wrong answer that
-arrives already ticked is one nobody rechecks.
+Where it can read the answer off your machine it marks it *detected*, and you
+still press Continue on it - detection can be wrong. Two questions only an
+expert would change, **Which framebuffer id?** and **Fake the device-id?**, are
+the exception in the window: they take the detected answer, or no, unless
+**Advanced** is ticked. The terminal asks every one.
+
+Every answer stays above the question as a numbered chip, those two marked
+*detected*. Click one, or **Back**, to return to that question: the answers
+before it are given again for you. What the engine prints on the way is under
+**Show details**.
+
+When it ends, the pane shows what was written, read back from the folder - the
+Mac it presents as, the kexts, the audio layout, SecureBootModel - and what
+`NEXT-STEPS.txt` leaves to do by hand. A community driver you said yes to is
+listed there with **Take out**; see [Taking one out
+again](compatibility.md#taking-one-out-again).
 
 ## What your hardware means for macOS
 

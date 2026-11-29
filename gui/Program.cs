@@ -13,6 +13,14 @@ static class Program
     /// looked at the same way a change to the code is read.</summary>
     public static string? RenderTo;
 
+    /// <summary>A folder for the pictures the README and the site show, or null.
+    ///
+    /// Not the render pass: that one checks a build and photographs whatever it
+    /// finds, this one is what a reader sees. tools/shots.py runs it once per
+    /// theme, because a colour set from code is the theme's it was set in.</summary>
+    public static string? ShotsTo;
+    public static string ShotsTheme = "dark";
+
     /// <summary>A hardware report to show instead of this machine.
     ///
     /// The same thing --machine does for the console: the EFI is usually
@@ -49,6 +57,8 @@ static class Program
         for (var i = 0; i < args.Length - 1; i++)
         {
             if (args[i] == "--render") RenderTo = args[i + 1];
+            if (args[i] == "--shots") ShotsTo = args[i + 1];
+            if (args[i] == "--theme") ShotsTheme = args[i + 1];
             if (args[i] == "--machine") MachineFile = args[i + 1];
         }
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

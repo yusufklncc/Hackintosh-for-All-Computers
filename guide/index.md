@@ -1,23 +1,106 @@
 ---
 title: What this is
+template: home.html
+hide:
+  - navigation
+  - toc
+home:
+  prefix: ""
+  pill: "The newest release"
+  title: "macOS on the PC<br><em>you already have.</em>"
+  lede: "One program reads your machine, says what macOS makes of each part, writes the OpenCore EFI folder it needs, and puts it on a USB stick with macOS."
+  get: "Download"
+  get_for: "Download for {os}"
+  read: "Read the guide"
+  meta: "Windows, macOS, Linux · Yosemite to Tahoe · MIT"
+  note: "Whether macOS runs is up to the hardware. The program says what it knows, and says unknown where it does not."
+  alt_machine: "The Machine pane: each part of a laptop, whether macOS drives it, and which part sets the oldest and newest macOS"
+  stat_devices: "devices in its tables"
+  stat_kexts: "kexts inside it"
+  stat_configs: "checked OpenCore configs"
+  stat_community: "community projects followed"
+  steps_title: "Three steps, <em>in order.</em>"
+  steps_lede: "Each pane hands on to the next, and the sidebar ticks what is done."
+  steps:
+    - title: "Read the machine"
+      text: "Every part, the kext that drives it, the macOS releases it can run and the part that sets each end. Preparing for another computer? Save a report there and open it here; it holds no serial numbers."
+      link: "another-machine/"
+      more: "Building for another machine"
+      shot: machine
+      near: true
+      alt: "The Machine pane"
+    - title: "Build its EFI"
+      text: "One question at a time. What was detected is marked and you still choose; click any answer to go back to it. It ends with what was written, read back from the folder, and what is left to do by hand."
+      link: "efi/"
+      more: "Every question, and why"
+      shot: built
+      alt: "The EFI pane after a build: identity, kexts, audio layout, and what is left to do"
+    - title: "Make the stick"
+      text: "How macOS gets on, which macOS, which stick. A release past what the machine runs is marked with the part that stops it, and you can still pick it."
+      link: "usb/"
+      more: "Make the USB stick"
+      shot: usb
+      alt: "The USB stick pane: macOS releases, the ones past this machine marked"
+  does_title: "Built for the machine <em>about to be replaced.</em>"
+  does:
+    - title: "Needs no network to build"
+      text: "The tables, the kexts and OpenCore travel inside it. No .NET, no Python, nothing to install beside it."
+    - title: "Installs with none, too"
+      text: "Apple's whole installer on the stick, checked piece by piece, for a machine macOS has no network driver for. In recovery it is one line to type."
+      link: "offline/"
+      more: "A stick that needs no network"
+    - title: "Takes Apple's files from Apple"
+      text: "Recovery and installers are downloaded from Apple, on your computer, when you ask. Nothing of Apple's is redistributed here."
+    - title: "Checks what it writes"
+      text: "Every config it can produce is checked with OpenCore's own ocvalidate and held to a recorded hash, so a change cannot alter what others download without being seen."
+    - title: "Keeps itself current"
+      text: "It asks once at start whether a newer build is out - About switches that off - and installs it only if its SHA-256 is the one listed."
+    - title: "Works from a terminal"
+      text: "The window runs the same program a terminal does and draws its answers. Everything here can be done without it."
+      link: "terminal/"
+      more: "Without the window"
+  says_title: "It says what it knows, <em>and what it does not.</em>"
+  says_lede: "The same words on every screen, and they mean the same thing on each."
+  says:
+    - badge: "supported"
+      tone: ok
+      text: "A table here names this device and macOS has, or is given, a driver for it. Not a promise about every machine it sits in."
+    - badge: "third-party driver"
+      tone: warn
+      text: "Apple has none; a community project claims it. Its stage and whether anybody ran it on this card are beside it."
+    - badge: "not supported"
+      tone: bad
+      text: "A source says macOS does not drive it. For a card in a slot, replacing it is usually the answer."
+    - badge: "unknown"
+      tone: none
+      text: "Nothing here says anything about it. Not that it fails."
+  sources: "Where the answers come from, area by area: {derived} derived, {measured} measured, {quoted} quoted, {reported} reported by somebody who ran it, and {none} with no source, said plainly. The About pane lists them."
+  community_title: "Drivers somebody else <em>is writing.</em>"
+  community_text: "{n} community projects - Realtek Wi-Fi, Intel Xe and Arc, new NVIDIA and AMD cards, 2.5G Ethernet - described in their own words, with the release, the licence, who uploaded the file, and whether AI wrote it where that can be shown. None goes into an EFI unless you say yes, and any that does can be taken out again."
+  community_link: "compatibility/#drivers-somebody-else-is-writing"
+  community_more: "How they are chosen"
+  alt_community: "The Community tab: one card per project, with its stage and its own words"
+  download_title: "Download"
+  download_lede: "One package, two programs inside: keep them together."
+  downloads:
+    - title: "Windows"
+      text: "Unzip anywhere and run HackintoshEFIBuilder.exe."
+      file: HackintoshEFIBuilder-win-x64.zip
+    - title: "macOS, Apple silicon"
+      text: "Unzip, drag the app to Applications, open it."
+      file: HackintoshEFIBuilder-osx-arm64.zip
+    - title: "macOS, Intel"
+      text: "Unzip, drag the app to Applications, open it."
+      file: HackintoshEFIBuilder-osx-x64.zip
+    - title: "Linux"
+      text: "chmod +x it and run it."
+      file: HackintoshEFIBuilder-linux-x64.AppImage
+  blocked: "The programs are not signed, so Windows and macOS refuse the first run."
+  blocked_more: "One setting allows it"
+  online: "What it connects to, and when:"
+  online_link: "app/#when-it-goes-online"
+  online_more: "the whole list"
 ---
-
-# macOS on All Computers
-
-![Every macOS this repository covers](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/All%20macOS.png)
-
-This repository installs macOS on PC hardware, and it does it through a program
-you download and run. The program reads the machine in front of it, works out
-which OpenCore EFI folder that machine needs, writes it, fetches Apple's
-installer, formats the USB stick and copies both onto it.
-
-There is nothing to install alongside it and nothing to configure. The hardware
-tables, the kexts and the OpenCore files all travel inside it, so an EFI can be
-built with no network. [When it goes online](app.md#when-it-goes-online) is one
-question when it opens, which you can switch off, and what you ask it to
-download.
-
-![The Machine pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png)
 
 ## The short version
 
@@ -38,8 +121,10 @@ exactly the same EFI folder.
 ## What it will not do
 
 It does not guess. Where the machine can tell it something, the option is
-marked *detected* and you still choose - detection can be wrong, and a wrong
-answer that arrives already ticked is one nobody rechecks.
+marked *detected* and you still choose - detection can be wrong. Two questions
+only an expert would change, the framebuffer id and a faked device-id, take the
+detected answer by themselves; they stay on screen marked as that, one click
+from being changed, and **Advanced** asks them like the rest.
 
 It does not claim to know hardware it has no data for. `unknown` next to a
 device means no table here says anything about that device, not that it fails.

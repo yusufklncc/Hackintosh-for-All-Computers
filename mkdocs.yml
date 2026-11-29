@@ -14,6 +14,8 @@ site_dir: _site
 
 theme:
   name: material
+  # the front page's template, and nothing else
+  custom_dir: overrides
   language: en
   favicon: assets/icon-64.png
   logo: assets/icon-256.png
@@ -29,6 +31,8 @@ theme:
     # reload.
     - navigation.tracking
     - navigation.sections
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.top
     - navigation.footer
     - toc.follow
@@ -75,6 +79,7 @@ plugins:
           name: Türkçe
           build: true
           site_name: Tüm Bilgisayarlar İçin macOS
+          copyright: Apple, macOS ve Mac adları Apple Inc.'e aittir. macOS sürüm simgeleri Apple'ındır, bir karonun hangi sürüm olduğunu göstermek için kullanılır. Burada Apple yazılımı dağıtılmaz - ne yükleyici, ne BaseSystem, ne imaj.
           nav_translations:
             Start here: Buradan başlayın
             What this is: Bu nedir
@@ -148,3 +153,9 @@ nav:
 # across from gui/App.axaml so the site and the window are one product.
 extra_css:
   - assets/extra.css
+  - assets/home.css
+
+# The counts on the front page are read from the program's own tables when the
+# site is built, and the pictures of the window are served from it.
+hooks:
+  - tools/guidehooks.py

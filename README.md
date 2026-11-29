@@ -1,121 +1,114 @@
 # macOS on All Computers
 
+**English** · [Türkçe](README.tr.md)
+
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/All%20macOS.png">
+  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/All%20macOS.png" alt="macOS, Yosemite to Tahoe">
 </p>
 
 <p align="center">
-  <b><a href="https://yusufklncc.github.io/Hackintosh-for-All-Computers/">Read the guide</a></b> &nbsp;·&nbsp;
-  <b><a href="https://yusufklncc.github.io/Hackintosh-for-All-Computers/tr/">Türkçe</a></b> &nbsp;·&nbsp;
-  <a href="../../releases">Download</a>
+  <b><a href="https://yusufklncc.github.io/Hackintosh-for-All-Computers/">Website</a></b> &nbsp;·&nbsp;
+  <b><a href="https://yusufklncc.github.io/Hackintosh-for-All-Computers/app/">Guide</a></b> &nbsp;·&nbsp;
+  <a href="https://yusufklncc.github.io/Hackintosh-for-All-Computers/tr/">Türkçe site</a> &nbsp;·&nbsp;
+  <a href="../../releases/latest">Download</a>
 </p>
 
-This repository installs macOS on PC hardware, and it does it through a program
-you download and run. The program reads the machine in front of it, works out
-which OpenCore EFI folder that machine needs, writes it, fetches Apple's
-installer, formats the USB stick and copies both onto it.
-
-There is nothing to install alongside it and nothing to configure - the hardware
-tables, the kexts and the OpenCore files all travel inside it, so an EFI can be
-built with no network. It goes online once when it opens, to ask GitHub whether
-a newer build is out (About has the switch), and otherwise only for what you ask
-it to download: macOS and its recovery from Apple, UnPlugged, an update, a
-community driver, or the Intel Wi-Fi build for a macOS the one inside does not
-cover.
+**One program reads your machine, says what macOS makes of each part, writes the
+OpenCore EFI folder it needs, and puts it on a USB stick with macOS.** It runs on
+Windows, macOS and Linux, with nothing to install beside it.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png">
+  <picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine-light.png"><img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png" alt="The Machine pane"></picture>
 </p>
+
+> [!NOTE]
+> Whether macOS runs is up to the hardware. The program says what it knows, and
+> says `unknown` where no table here says anything - which is not that it fails.
 
 ## Get it
 
 | | |
 |---|---|
-| **Windows** | `HackintoshEFIBuilder-win-x64.zip` - unzip anywhere and run `HackintoshEFIBuilder.exe`. |
-| **macOS** | `HackintoshEFIBuilder-osx-arm64.zip` for Apple silicon, `-osx-x64.zip` for Intel. Unzip, drag the `.app` to Applications, open it. |
-| **Linux** | `HackintoshEFIBuilder-linux-x64.AppImage` - `chmod +x` it and run it. |
+| **Windows** | [`HackintoshEFIBuilder-win-x64.zip`](../../releases/latest/download/HackintoshEFIBuilder-win-x64.zip) - unzip anywhere and run `HackintoshEFIBuilder.exe` |
+| **macOS** | [Apple silicon](../../releases/latest/download/HackintoshEFIBuilder-osx-arm64.zip) or [Intel](../../releases/latest/download/HackintoshEFIBuilder-osx-x64.zip) - unzip, drag the `.app` to Applications, open it |
+| **Linux** | [`HackintoshEFIBuilder-linux-x64.AppImage`](../../releases/latest/download/HackintoshEFIBuilder-linux-x64.AppImage) - `chmod +x` it and run it |
 
-All of them from [Releases](../../releases). No .NET, no Python, no runtime of
-any kind: each package carries the window and the builder it runs, and nothing
-else is needed.
+Each package carries two programs, the window and `EFIBuilderEngine`, the builder
+it runs. Keep them together. No .NET, no Python, no runtime of any kind.
 
 > [!IMPORTANT]
 > Neither program is signed, so **the first run is refused on Windows and on
-> macOS**. On Windows that means turning Smart App Control off; on macOS,
-> trying to open it once and then allowing it in Privacy & Security. Both are
-> one setting, and both are written out step by step in
-> [When your system blocks it](https://yusufklncc.github.io/Hackintosh-for-All-Computers/blocked/).
+> macOS**. On Windows that means turning Smart App Control off; on macOS, trying
+> to open it once and then allowing it in Privacy & Security. Both are written
+> out step by step in [When your system blocks it](https://yusufklncc.github.io/Hackintosh-for-All-Computers/blocked/).
 
 ## What it does
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder.png">
+  <picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/built-light.png"><img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/built.png" alt="The EFI pane after a build" width="49%"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb-light.png"><img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png" alt="The USB stick pane" width="49%"></picture>
 </p>
 
-**Machine** shows what the computer has and what macOS makes of it, and saves
-or opens a report, which is how a machine is carried to another computer.
-**EFI** asks the questions and writes the EFI folder; what it detects is marked
-and you choose, the two expert questions take the detected answer unless you ask
-for them, and any answer can be gone back to. **USB stick** puts macOS and the EFI on a stick three ways - recovery,
-the whole installer with no network needed, or an installer image on a Mac -
-and marks the one the machine's network makes sensible. **Compatible Hardware** lists 738 devices across 8
-categories, **Kexts** the 42 that ship inside, and **About** says where every
-answer came from.
-
-The window reimplements none of the builder. It runs the same program a terminal
-runs and draws its answers, so a screen cannot say something the console would
-not - and everything here can be done from a terminal instead, or by hand from
-two zip files.
+- **Machine** - each part, the kext that drives it, the macOS releases the
+  machine can run and the part that sets each end. Saves a report with no serial
+  numbers, so an EFI can be built for a computer that is somewhere else.
+- **EFI** - one question at a time. What was detected is marked and you still
+  choose; the two expert questions take the detected answer unless you ask for
+  them, and any answer can be gone back to.
+- **USB stick** - three ways to get macOS on it: Apple's recovery, the whole
+  installer for a machine with no network, or an installer image made on a Mac.
+- **Compatible Hardware** - 738 devices across 8 categories, and a Community tab
+  for drivers nobody here wrote: in their own words, never added unless you say
+  yes, and taken out again with one button.
+- **Kexts** - the 42 kexts inside, and the 533 device ids they claim.
+- **About** - where every answer came from, and the updates.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png">&nbsp;
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware.png">
+  <picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware-light.png"><img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware.png" alt="The Compatible Hardware pane" width="49%"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community-light.png"><img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community.png" alt="The Community tab" width="49%"></picture>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts.png">&nbsp;
-  <img src="https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png">
-</p>
+The window reimplements none of the builder: it runs the program a terminal runs
+and draws its answers. Everything here can be done [without it](https://yusufklncc.github.io/Hackintosh-for-All-Computers/terminal/).
+
+## When it goes online
+
+Building an EFI needs no network. It goes online once when it opens, to ask
+GitHub whether a newer build is out - **About** has the switch - and otherwise
+only for what you ask it to download: macOS and its recovery from Apple,
+UnPlugged, an update, a community driver, or the Intel Wi-Fi build for a macOS
+the one inside does not cover. [The whole list](https://yusufklncc.github.io/Hackintosh-for-All-Computers/app/#when-it-goes-online).
+
+Nothing of Apple's is redistributed here: no installer, no BaseSystem, no image.
 
 ## The guide
 
-The whole process - what to answer, how to make the stick, what to set in the
-BIOS, every screen of the installation, and what has to be done afterwards - is
-on the site, in English and Turkish:
-
-**[https://yusufklncc.github.io/Hackintosh-for-All-Computers/](https://yusufklncc.github.io/Hackintosh-for-All-Computers/)**
-
-| | |
-|---|---|
-| [The app](https://yusufklncc.github.io/Hackintosh-for-All-Computers/app/) | The six panes, and how to get it running |
-| [When your system blocks it](https://yusufklncc.github.io/Hackintosh-for-All-Computers/blocked/) | Smart App Control, Gatekeeper, the AppImage bit |
-| [Get your EFI](https://yusufklncc.github.io/Hackintosh-for-All-Computers/efi/) | Every question the builder asks, and why |
-| [Make the USB stick](https://yusufklncc.github.io/Hackintosh-for-All-Computers/usb/) | Recovery, or a whole image |
-| [Building the stick on a Mac](https://yusufklncc.github.io/Hackintosh-for-All-Computers/mac-installer/) | A full offline installer, the EFI and legacy boot on one stick |
-| [macOS images](https://yusufklncc.github.io/Hackintosh-for-All-Computers/images/) | Twelve releases, Yosemite to Tahoe |
-| [Adjust BIOS settings](https://yusufklncc.github.io/Hackintosh-for-All-Computers/bios/) | Intel and AMD Ryzen |
-| [macOS installation steps](https://yusufklncc.github.io/Hackintosh-for-All-Computers/installation/) | Screen by screen |
-| [Post installation](https://yusufklncc.github.io/Hackintosh-for-All-Computers/post-installation/) | Your own ROM and serial - not optional |
-| [Without the window](https://yusufklncc.github.io/Hackintosh-for-All-Computers/terminal/) | The terminal, the clone, and doing it by hand |
+In English and Turkish, the whole way:
+[the app](https://yusufklncc.github.io/Hackintosh-for-All-Computers/app/) ·
+[get your EFI](https://yusufklncc.github.io/Hackintosh-for-All-Computers/efi/) ·
+[make the USB stick](https://yusufklncc.github.io/Hackintosh-for-All-Computers/usb/) ·
+[a stick that needs no network](https://yusufklncc.github.io/Hackintosh-for-All-Computers/offline/) ·
+[BIOS settings](https://yusufklncc.github.io/Hackintosh-for-All-Computers/bios/) ·
+[installing](https://yusufklncc.github.io/Hackintosh-for-All-Computers/installation/) ·
+[after installing](https://yusufklncc.github.io/Hackintosh-for-All-Computers/post-installation/) ·
+[check compatibility](https://yusufklncc.github.io/Hackintosh-for-All-Computers/compatibility/)
 
 ## Working on this repository
 
-The 179 configs are generated from a small set of profiles rather than stored,
-and the tooling that does it - the builder, the hardware tables, the equivalence
-gate that proves a profile change did not alter what anyone downloads - is
-documented in [tools/README.md](tools/README.md).
-
-The guide lives in [guide/](guide/), one file per page per language, and is
-built with MkDocs Material:
+The 179 configs are generated from a small set of profiles rather than stored.
+The builder, the hardware tables and the gate that proves a profile change did
+not alter what anyone downloads are documented in [tools/README.md](tools/README.md).
+The site is [guide/](guide/), one file per page per language:
 
 ```
 pip install -r guide/requirements.txt
 mkdocs serve
+python3 tools/shots.py      # takes the pictures of the window again
 ```
 
 If you hit a problem, open an issue with what you have and what happened.
-**Save this machine's report** on the Machine pane writes a `machine.json` with no serial numbers in it -
-attaching that turns a guess into an answer.
+**Save this machine's report** on the Machine pane writes a `machine.json` with
+no serial numbers in it - attaching that turns a guess into an answer.
 
 <br>
 

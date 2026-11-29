@@ -198,7 +198,9 @@ def document(hw=None):
         mine = {p['name'] for p, _, _ in devices} | {p['name'] for p in features}
     out = []
     for p in projects():
-        ids = [c['id'] for c in p.get('card', [])] or list(p.get('ids', []))
+        # a card is an id somebody has something to say about, not all of them
+        ids = list(dict.fromkeys([c['id'].lower() for c in p.get('card', [])]
+                                 + [i.lower() for i in p.get('ids', [])]))
         out.append({
             'name': p['name'], 'repo': p['repo'], 'url': f"https://github.com/{p['repo']}",
             'role': ROLE.get(p.get('role'), (p.get('role') or '').title()),
@@ -507,7 +509,8 @@ def _executable(kext):
 BEFORE = 'config-without-community.plist'   # beside config.plist, in OC
 KEPT = 'Community'                          # in OC: the record, and what was set aside
 UNDO = """Community drivers were added to this EFI. They are somebody else's work,
-experimental by their own account.
+experimental by their own account unless record.json says recommended, which
+means somebody named has run it.
 
 record.json says which, at which release, and the SHA-256 of each download.
 
@@ -535,7 +538,7 @@ def _configure(config, p, kexts_dir, darwin, say):
     """What a recipe does to a config, and only that: no files are touched."""
     r = p['recipe']
     add = config['Kernel']['Add']
-    note = f"{p['name']} {p.get('release', '')}, community, experimental"
+    note = f"{p['name']} {p.get('release', '')}, community, {p.get('stage', 'experimental')}"
     for bundle in r['add']:
         entry = {'Arch': 'x86_64', 'BundlePath': bundle, 'Comment': note,
                  'Enabled': True, 'ExecutablePath': _executable(kexts_dir / bundle),

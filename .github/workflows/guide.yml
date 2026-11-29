@@ -14,10 +14,20 @@ on:
       - 'mkdocs.yml'
       - '.github/workflows/guide.yml'
       - 'tools/guidecheck.py'
+      # what the front page is made of: its template, the pictures of the
+      # window, and the tables its counts are read from
+      - 'tools/guidehooks.py'
+      - 'overrides/**'
+      - 'Resources/App/**'
+      - 'data/**'
+      - 'vendor/*.lock'
+      - 'profiles/catalogue.toml'
   pull_request:
     paths:
       - 'guide/**'
       - 'mkdocs.yml'
+      - 'overrides/**'
+      - 'tools/guidehooks.py'
   workflow_dispatch:
 
 permissions:

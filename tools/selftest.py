@@ -2417,6 +2417,44 @@ def what_the_readme_shows():
     check('and every image drawn exists', not (drawn - set(shots)),
           sorted(drawn - set(shots)))
 
+    # of this program, or of one three months older: they went stale by hand,
+    # so the window takes them and a record says what they are of
+    import shots
+    wrong, moved = shots.check()
+    check('the pictures are the ones that were taken, of this OpenCore', not wrong, wrong)
+    if moved:
+        print(f'  --    {moved}: python3 tools/shots.py takes them again')
+    for folder in (Path('Resources/App'),):
+        bare = [n for n in shots.names() if not (folder / n).exists()]
+        check('each pane has a picture for a light reader and a dark one', not bare, bare)
+    check('and the guide shows each in both', all(
+        t.count('.png#only-dark') == t.count('.png#only-light')
+        for p, t in pages.items() if 'Resources/App/' in t))
+
+    # the front page: one template, and the same words to put in it twice
+    def shape(text):
+        head = text.split('---\n')[1]
+        return [re.sub(r':.*', '', line) for line in head.splitlines()]
+    en, tr = (pages[guide / f] for f in ('index.md', 'index.tr.md'))
+    check('both front pages fill the same template the same way',
+          shape(en) == shape(tr) and 'template: home.html' in en)
+    template = Path('overrides/home.html').read_text(encoding='utf-8')
+    check('its counts are read, not typed', all(
+        f'f.{n}' in template for n in ('devices', 'kexts', 'configs', 'community', 'opencore'))
+          and not re.search(r'stat_\w+: "\d', en + tr))
+    packaged = set(re.findall(r'file: (\S+)', en))
+    check('it offers the packages the release makes', packaged == set(re.findall(r'file: (\S+)', tr))
+          and all(p in Path('gui/Engine/Updater.cs').read_text(encoding='utf-8')
+                  or p.split('.')[0] in written for p in packaged), packaged)
+    turkish = Path('README.tr.md').read_text(encoding='utf-8')
+    check('the README is in both languages, each pointing at the other',
+          'README.tr.md' in readme and '(README.md)' in turkish)
+    check('with the same pictures and the same downloads',
+          sorted(re.findall(r'Resources/App/[\w-]+\.png', readme)) ==
+          sorted(re.findall(r'Resources/App/[\w-]+\.png', turkish))
+          and sorted(re.findall(r'latest/download/[\w.-]+', readme)) ==
+          sorted(re.findall(r'latest/download/[\w.-]+', turkish)))
+
     # the numbers beside those pictures are the program's own
     devices = inventory.devices()
     kexts = inventory.kexts()['kexts']
@@ -3540,6 +3578,12 @@ def community_drivers_into_an_efi():
     field = ocgen.read_toml(Path('data/field.toml')).get('driver', [])
     ran = {d['name'] for d in field if d.get('observed_by') and d.get('observed')}
     recommended = [p['name'] for p in community.projects() if p.get('stage') == 'recommended']
+    made = {p['name']: p for p in community.document()['projects']}
+    check('a card that names one tested id still counts every id the driver claims',
+          made['AppleIGC']['devices'] == 7, made['AppleIGC']['devices'])
+    said = Path('tools/setup.py').read_text(encoding='utf-8') + Path('tools/community.py').read_text(encoding='utf-8')
+    check('a recommended driver is not called experimental where it is offered and added',
+          'Yes, add it ({p["stage"]}' in said and 'community, experimental"' not in said)
     check('every recommended driver has somebody named who ran it, in data/field.toml',
           recommended and all(n in ran for n in recommended), (recommended, ran))
     igc = by['AppleIGC']
@@ -4578,7 +4622,7 @@ def a_mark_for_every_macos():
     import inventory as _inv
     said = _inv.about()['network']
     check('the About page names every connection the program opens',
-          all(w in said for w in ('when it opens', 'that update', 'recovery installer',
+          all(w in said for w in ('when it starts', 'that update', 'recovery installer',
                                   'serving today', 'full installers', 'UnPlugged',
                                   'community driver', 'AirportItlwm')), said)
     # found by reading every module the engine and the window run: one added

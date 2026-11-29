@@ -80,6 +80,11 @@ Bellekten açın ve OpenCore seçicisinde recovery girişini seçin. Sonra:
     UnPlugged'ın kendi komutlarıyla hesaplanır.
 3. **Terminal'i kapatmayın.** Kapatırsanız kurulum da kapanır.
 
+!!! note "Nereye kadar denendi"
+    `install.sh`, gerçek UnPlugged'a karşı, `/Volumes` yerine geçen bir klasörle,
+    UnPlugged'ın kendi son sorusuna kadar deneniyor. Gerçek bir recovery'den baştan
+    sona bir kurulum henüz bildirilmedi.
+
 `install.sh` beklemediği bir şeyle karşılaşırsa bunu söyler ve UnPlugged'ı
 olduğu gibi açar. O zaman UnPlugged'ı kendiniz cevaplayın:
 

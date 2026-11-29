@@ -6,9 +6,21 @@ title: EFI'nizi alın
 
 **EFI** panelini açın ve başlata basın. Birkaç soru sorar ve klasörü yazar.
 
-Cevabı makinenizden okuyabildiği yerde bunu sorunun yanında söyler, ama sizin
-yerinize asla seçmez — tespit yanılabilir, ve önceden işaretlenmiş gelen yanlış
-bir cevap kimsenin bir daha bakmadığı cevaptır.
+Cevabı makinenizden okuyabildiği yerde onu *detected* diye işaretler, devam
+etmek yine sizdedir — tespit yanılabilir. Pencerede iki soru istisnadır; bunları
+yalnızca bir uzman değiştirir: **Which framebuffer id?** ve **Fake the
+device-id?**. **Advanced** işaretli değilse algılanan cevabı, o yoksa hayırı
+alırlar. Terminal hepsini sorar.
+
+Her cevap sorunun üstünde numaralı bir etiket olarak kalır, bu ikisi *detected*
+diye işaretlidir. Birine ya da **Back**'e tıklayınca o soruya dönersiniz;
+öncesindeki cevaplar sizin yerinize yeniden verilir. Motorun bu sırada
+yazdıkları **Show details** altındadır.
+
+Bitince panel yazılanı klasörden geri okuyup gösterir — hangi Mac olarak
+göründüğü, kext'ler, ses layout'u, SecureBootModel — ve `NEXT-STEPS.txt`'nin
+elle yapılmak üzere bıraktıklarını. Evet dediğiniz bir topluluk sürücüsü orada
+**Take out** ile listelenir; bkz. [Geri çıkarmak](compatibility.md#geri-çıkarmak).
 
 ## Donanımınızın macOS için anlamı
 

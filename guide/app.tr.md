@@ -70,17 +70,20 @@ için konuşur.
 
 [Başka bir makine için kurmak :material-arrow-right:](another-machine.md){ .md-button }
 
-![Machine paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png)
+![Machine paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine.png#only-dark)
+![Machine paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/machine-light.png#only-light)
 
 ### EFI
 
-Soruları sorar ve EFI klasörünü yazar. Hiçbirini sizin yerinize yanıtlamaz:
-makine bir şeyi söyleyebiliyorsa seçenek *detected* diye işaretlenir, seçimi yine
-siz yaparsınız.
+Soruları tek tek sorar ve EFI klasörünü yazar. Makine bir şeyi söyleyebiliyorsa
+seçenek *detected* diye işaretlenir, seçimi yine siz yaparsınız; iki uzman
+sorusu, **Advanced** işaretli değilse algılanan cevabı alır. Her cevaba
+dönülebilir. Sonunda ne yazıldığını ve elle ne kaldığını gösterir.
 
 [EFI'nizi alın :material-arrow-right:](efi.md){ .md-button }
 
-![EFI paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder.png)
+![EFI paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder.png#only-dark)
+![EFI paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/builder-light.png#only-light)
 
 ### USB stick
 
@@ -107,7 +110,8 @@ Yalnızca çıkarılabilir diskleri listeler, bilgisayarın açıldığı diski 
 seçilen yolun istediği düzende siler ve başlamadan önce diski kendi adıyla
 yazmanızı ister.
 
-![USB stick paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png)
+![USB stick paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png#only-dark)
+![USB stick paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb-light.png#only-light)
 
 ### Compatible Hardware
 
@@ -118,19 +122,28 @@ derleyicinin yapacağı şeyden ayrı düşemez.
 
 **Community** sekmesi öbür yarısıdır: buradan kimsenin yazmadığı sürücüler ve
 eklentiler, her biri bir kart — projenin neyi kapsadığı ve kendisi hakkında ne
-söylediği, sürümü ve lisansı, neye ihtiyaç duyduğu ve neyle yan yana duramayacağı,
-ve bağlantısı. *Built with AI* yalnızca proje bunu kendisi söylüyorsa gösterilir.
+söylediği, sürümü ve lisansı, dosyayı kimin yüklediği, neye ihtiyaç duyduğu ve
+neyle yan yana duramayacağı. *AI-written* ve *AI-assisted* neye dayandıklarıyla
+birlikte gösterilir. **Report how it ran**, işlemciniz ve eşleşen aygıt kimlikleri
+doldurulmuş bir issue açar; göndermeden önce okursunuz. Recommended, adı geçen
+birinin çalıştırdığı demektir; kalanlar kendi ifadeleriyle deneyseldir.
 Bkz. [Başkalarının yazdığı sürücüler](compatibility.md#başkalarının-yazdığı-sürücüler).
 
-![Compatible Hardware paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware.png)
+![Community sekmesi](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community.png#only-dark)
+![Community sekmesi](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community-light.png#only-light)
+
+![Compatible Hardware paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware.png#only-dark)
+![Compatible Hardware paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/hardware-light.png#only-light)
 
 ### Kexts
 
 Programın içinde gelen 42 kext'i listeler: her birinin geldiği proje, sürümü,
 lisansı ve kaç aygıt kimliği talep ettiği — birinin tuttuğu bir listeden değil,
-kext'lerin kendilerinden okunarak.
+kext'lerin kendilerinden okunarak. Ne işe yaradıklarına göre gruplanırlar; hiçbir
+aygıtla eşleşmeyen bir kext, ne yaptığını kendi projesinin sözleriyle söyler.
 
-![Kexts paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts.png)
+![Kexts paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts.png#only-dark)
+![Kexts paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts-light.png#only-light)
 
 ### About
 
@@ -152,7 +165,8 @@ sorar.
 Mac'te program yaptıklarını uygulamanın içine değil, `Documents/Hackintosh EFI
 Builder` klasörüne koyar; çünkü bir güncelleme uygulamayı bütünüyle değiştirir.
 
-![About paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png)
+![About paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about.png#only-dark)
+![About paneli](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/about-light.png#only-light)
 
 ## Ne zaman internete bağlanır
 

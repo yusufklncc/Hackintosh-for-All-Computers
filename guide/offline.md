@@ -80,6 +80,11 @@ Boot the stick and pick the recovery entry in OpenCore's picker. Then:
     out there and then with UnPlugged's own commands.
 3. **Leave Terminal open.** Closing it also closes the installer.
 
+!!! note "How far this has been run"
+    `install.sh` is tested against the real UnPlugged with a stand-in for
+    `/Volumes`, up to UnPlugged's own last question. A whole install from a real
+    recovery has not been reported yet.
+
 If anything is not as `install.sh` expects, it says what and starts UnPlugged
 as it is. Then answer UnPlugged yourself:
 

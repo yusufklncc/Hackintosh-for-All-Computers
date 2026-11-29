@@ -101,6 +101,29 @@ public partial class BuilderView : UserControl
         return await ended.Task;
     }
 
+    /// <summary>Wait for a question that starts so, for the pictures.</summary>
+    public async Task<string> WaitFor(string question, int seconds)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (_open?.Text.StartsWith(question, StringComparison.Ordinal) == true) return _open.Text;
+            await Task.Delay(150);
+        }
+        return "";
+    }
+
+    /// <summary>Pick an option by its label and continue, for the pictures.</summary>
+    public bool AnswerForShots(string label)
+    {
+        var at = _open?.Options.FirstOrDefault(o => o.Label.StartsWith(label, StringComparison.Ordinal));
+        var row = Options.Children.OfType<RadioButton>().FirstOrDefault(r => at is not null && (int)r.Tag! == at.Number);
+        if (row is null) return false;
+        row.IsChecked = true;
+        Send();
+        return true;
+    }
+
     /// <summary>Go back to question <paramref name="number"/> (from 1) and wait
     /// until it is the one asked: what clicking its chip does, checked by the
     /// screenshot pass rather than trusted.</summary>
