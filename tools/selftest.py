@@ -3567,6 +3567,98 @@ def the_community_registry():
     src = Path('tools/community.py').read_text(encoding='utf-8')
     check('  and is the way the refresh writes', 'write_toml(TABLE' not in src
           and 'rewritten(TABLE.read_text' in src)
+    # which release it may take by itself: what the weekly run of 2026-11-23 and
+    # a run on the 30th picked, with the files those releases really carry
+    def rel(tag, *names, pre=False):
+        return {'tag_name': tag, 'prerelease': pre, 'draft': False,
+                'assets': [{'name': n, 'browser_download_url': 'https://x/' + n} for n in names]}
+    def took(p, *rels):
+        what, r, a = community.newer(p, list(rels))
+        return (r and r['tag_name'], a and a['name'], what or '')
+    rdna = {'release': 'v0.4.0', 'asset': 'AMDRadeonRDNA4-0.4.0-RELEASE.zip'}
+    base = rel('v0.4.0', 'AMDRadeonRDNA4-0.4.0-DEBUG.zip', 'AMDRadeonRDNA4-0.4.0-RELEASE.zip')
+    got = took(rdna, rel('v0.5.0-test3', 'AMDRadeonRDNA4-0.5.0-test3.zip', pre=True), base)
+    check('a trial build is never taken by itself, and is said', got[0] is None and 'trial' in got[2], got)
+    got = took(rdna, rel('v0.5.0-rc1', 'AMDRadeonRDNA4-0.5.0-RELEASE.zip'), base)
+    check('  nor one GitHub does not mark but its tag does', got[0] is None and 'trial' in got[2], got)
+    got = took(rdna, rel('v0.6.0-test1', 'x.zip', pre=True),
+               rel('v0.5.0', 'AMDRadeonRDNA4-0.5.0-DEBUG.zip', 'AMDRadeonRDNA4-0.5.0-RELEASE.zip'), base)
+    check('  and a release under it is, with the build of the same kind',
+          got[:2] == ('v0.5.0', 'AMDRadeonRDNA4-0.5.0-RELEASE.zip'), got)
+    rtw = {'release': 'v0.7.0-BETA', 'asset': 'AirPort_RTW89-0.7.0.zip'}
+    got = took(rtw, rel('v0.7.1-BETA', 'AirPort_RTW89-0.7.1-tools.zip', 'AirPort_RTW89-0.7.1.zip'),
+               rel('v0.7.0-BETA'))
+    check('  while a project whose every tag says BETA is followed as before',
+          got[:2] == ('v0.7.1-BETA', 'AirPort_RTW89-0.7.1.zip'), got)
+    s0ix = {'release': 'v0.5.8', 'asset': 'S0ixStandby-0.5.8-v0.5.7-1-g6c39519-Release.zip'}
+    files = ('pmtel.zip', 'S0ixStandby-0.5.19-v0.5.18-1-ge9c15aa-Debug.zip',
+             'S0ixStandby-0.5.19-v0.5.18-1-ge9c15aa-Release.zip', 'SSDT-LIDWAKE.aml')
+    got = took(s0ix, rel('v0.5.19', *files), rel('v0.5.8'))
+    check('the file taken is the recorded one at another version, not the first zip',
+          got[1] == files[2], got)
+    got = took(s0ix, rel('v0.5.19', 'pmtel.zip'), rel('v0.5.8'))
+    check('  and a release without it is left for a person', got[0] is None and 'no file like' in got[2], got)
+    airlink = {'release': 'v0.3.0', 'asset': 'RTLAirLink-v0.3.0-x86_64.zip'}
+    got = took(airlink, rel('v0.4.0'), rel('v0.3.0'))
+    check('  a release with no files at all too, never a new tag on an old file', got[0] is None, got)
+    got = took({'release': '1.0', 'asset': 'A-1.0.1.zip'}, rel('1.1', 'A-1.1.0.zip', 'A-1.1.1.zip'), rel('1.0'))
+    check('  and one with two that fit', got[0] is None and 'more than one' in got[2], got)
+    fork = {'release': 'v2.7.88', 'macos': 'This fork supports macOS Tahoe 26.x (x86_64)',
+            'asset': 'AirportItlwm-Sequoia-v2.7.88-RELEASE-a708554.zip'}
+    files = ('AirportItlwm-Sequoia-v2.7.99-RELEASE-d614834.zip', 'AirportItlwm-Tahoe-v2.7.99-RELEASE-d614834.zip')
+    got = took(fork, rel('v2.7.99', *files), rel('v2.7.88'))
+    check("a file for a macOS the project's sentence does not name is left for a person",
+          got[0] is None and 'does not name' in got[2], got)
+    got = took(dict(fork, asset='AirportItlwm-Tahoe-v2.7.88-RELEASE-a708554.zip'),
+               rel('v2.7.99', *files), rel('v2.7.88'))
+    check('  and the one it names is taken', got[1] == files[1], got)
+    got = took(fork, rel('v2.7.104', *files))
+    check('a recorded release its project took down is said', got[0] is None and 'not in the list' in got[2], got)
+    got = took({'release': 'v3.1'}, rel('v3.1'), rel('v2.8.1'))
+    check('a fix to an older line is not taken for a newer release', got == (None, None, ''), got)
+    import io as _io
+    import plistlib as _pl
+    import zipfile as _zip
+    def kexts(**named):
+        buf = _io.BytesIO()
+        with _zip.ZipFile(buf, 'w') as z:
+            for name, match in named.items():
+                z.writestr(f'{name}.kext/Contents/Info.plist', _pl.dumps({'IOKitPersonalities': {'a': match}}))
+        return buf.getvalue()
+    wifi_kext = {'IOPCIPrimaryMatch': '0xb85210ec'}
+    both = dict(by['RTLAirLink'], release='v1', asset='RTLAirLink-v1.0.0-x86_64.zip', ids=['10ec:b852'])
+    def carrying(blob):
+        def read(url, accept=None):
+            if url.startswith('https://x/'):
+                return blob
+            if 'releases' in url:
+                return _json.dumps([rel('v2', 'RTLAirLink-v2.0.0-x86_64.zip'), rel('v1')]).encode()
+            return get(url) if 'raw.githubusercontent' not in url else ' '.join(
+                both[k] for k in both['quoted']).encode()
+        return read
+    kept, _, left = community.refresh([dict(both)], say=lambda *_: None,
+                                      get=carrying(kexts(A=wifi_kext, B={'idVendor': 0x13d3, 'idProduct': 0x3394})))
+    check("a kext carried along does not make its devices the driver's: left for a person",
+          kept[0]['ids'] == ['10ec:b852'] and kept[0]['release'] == 'v1' and left, kept[0]['ids'])
+    kept, _, left = community.refresh([dict(both)], say=lambda *_: None, get=carrying(kexts(A=wifi_kext)))
+    check('  and one with its own kext only is taken', kept[0]['release'] == 'v2' and not left, left)
+    check('no Wi-Fi driver here is matched by a Bluetooth chip',
+          all(i.startswith('10ec:') for i in by['RTLAirLink']['ids']), by['RTLAirLink']['ids'])
+    for q in rows:
+        if q.get('asset'):
+            named = community.MACOS.search(q['asset'].lower())
+            check(f'{q["name"]}: the file recorded is for a macOS its sentence names',
+                  not named or named[1] in (q.get('macos') or '').lower(), q['asset'])
+    def trying(url, accept=None):
+        if 'releases' in url:
+            return _json.dumps([rel('v0.5.0-test3', 'AMDRadeonRDNA4-0.5.0-test3.zip', pre=True), base]).encode()
+        return get(url)
+    before = dict(by['AMDRadeonRDNA4'])
+    rows4, changed, left = community.refresh([dict(before)], get=trying, say=lambda *_: None)
+    check('and a refresh leaves its release, file and hash alone, and names it for a person',
+          all(rows4[0][k] == before[k] for k in ('release', 'asset', 'sha256')) and left, (changed, left))
+    check('  without holding back what else moved', rows4[0]['ai_commits'] != before['ai_commits']
+          or rows4[0]['commit'] == 'a' * 40 or changed > 0, changed)
     check('a vendor-wide mask is not read as an id list',
           community.kext_ids.__doc__ and 'ffff' in Path('tools/community.py').read_text())
 

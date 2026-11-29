@@ -279,6 +279,70 @@ def _flat(text):
     return re.sub(r'\s+', ' ', text)
 
 
+# Which release a refresh may take by itself. A release file is what somebody
+# with that card is handed, so it takes the next one only when there is nothing
+# to choose: not a trial build, and one file that is the recorded one with
+# another version in its name. Everything else is said, and left for a person.
+
+TRIAL = re.compile(r'(?<![a-z])(alpha|beta|rc|test|preview|nightly|dev|pre)(?![a-z])')
+MACOS = re.compile(r'(?<![a-z])(tahoe|sequoia|sonoma|ventura|monterey|big ?sur|catalina|mojave|'
+                   r'high ?sierra)(?![a-z])')
+
+
+def _trial(rel, p):
+    """A trial build: GitHub says pre-release, or its tag is marked as one where
+    the recorded tag is not. A project whose every tag ends in -BETA is not
+    trying anything out by tagging the next one so."""
+    marks = set(TRIAL.findall(rel['tag_name'].lower()))
+    return bool(rel.get('prerelease')) or bool(marks - set(TRIAL.findall(p['release'].lower())))
+
+
+def _shape(name):
+    """A file's name with what a new version changes taken out of it."""
+    name = name.lower()
+    name = re.sub(r'-\d+-g[0-9a-f]{7,40}(?![0-9a-z])', '#', name)          # git describe
+    name = re.sub(r'v?\d+(\.\d+)+', '#', name)
+    name = re.sub(r'(?<![a-z])(alpha|beta|rc|test|preview)[.-]?\d+', r'\1#', name)
+    name = re.sub(r'(?<![0-9a-z])(?=[a-f]*\d)[0-9a-f]{7,40}(?![0-9a-z])', '#', name)   # a commit
+    return re.sub(r'#(-?v?#)+', '#', name)
+
+
+def newer(p, rels):
+    """(what to say, the release or None, its file or None) for one project.
+
+    No release with something said is one that is left for a person."""
+    rels = [r for r in rels if not r.get('draft')]
+    tags = [r.get('tag_name') for r in rels]
+    if not tags:
+        return None, None, None
+    if p['release'] not in tags:
+        # taken down, or only unlisted: which of the two is for a person to see
+        return (f'its release {p["release"]} is not in the list of its releases; '
+                'left for a person'), None, None
+    # in the order GitHub lists them, which a fix to an older line does not change
+    ahead = rels[:tags.index(p['release'])]
+    steady = [r for r in ahead if not _trial(r, p)]
+    if not ahead:
+        return None, None, None
+    if not steady:
+        return f'a trial build, {tags[0]}, is out; left for a person', None, None
+    rel = steady[0]
+    tag = rel['tag_name']
+    if not p.get('asset'):
+        return f'released {tag}', rel, None     # installed by its own app: only the release is followed
+    same = [a for a in rel.get('assets', []) if a['name'].lower().endswith('.zip')
+            and (p.get('asset_match') or '').lower() in a['name'].lower()
+            and _shape(a['name']) == _shape(p['asset'])]
+    if len(same) != 1:
+        return (f'released {tag}, with {"no" if not same else "more than one"} file like '
+                f'{p["asset"]}; left for a person'), None, None
+    named = MACOS.search(same[0]['name'].lower())
+    if named and named[1] not in (p.get('macos') or '').lower():
+        return (f'released {tag}, and {same[0]["name"]} is for a macOS its sentence '
+                'does not name; left for a person'), None, None
+    return f'released {tag}', rel, same[0]
+
+
 def check(p, get=_get):
     """[(what changed, derived update or None)] for one project, against upstream."""
     out = []
@@ -319,33 +383,33 @@ def check(p, get=_get):
             out.append((f'now matches {added}', None))
         for gone in sorted(have - ids):
             out.append((f'no longer matches {gone}', None))
-    if p.get('release') and p.get('ids_from') in ('rules', 'chips'):
-        # installed by its own app, so only the release it is on is followed
+    if p.get('release') and not p.get('unreleased'):
         try:
-            rel = json.loads(get(API.format(repo=repo) + '/releases?per_page=1'))
+            rels = json.loads(get(API.format(repo=repo) + '/releases?per_page=30'))
         except urllib.error.HTTPError:
-            rel = []
-        if isinstance(rel, list) and rel and rel[0].get('tag_name') != p['release']:
-            out.append((f'released {rel[0]["tag_name"]}', {'release': rel[0]['tag_name']}))
-    if p.get('release') is not None and p.get('ids_from') in ('kext', 'quoted', None) \
-            and not p.get('unreleased'):
-        try:
-            rel = json.loads(get(API.format(repo=repo) + '/releases?per_page=1'))
-        except urllib.error.HTTPError:
-            rel = []
-        if isinstance(rel, list) and rel and rel[0].get('tag_name') != p.get('release'):
-            tag = rel[0]['tag_name']
-            update = {'release': tag}
-            zips = [a for a in rel[0].get('assets', []) if a['name'].lower().endswith('.zip')
-                    and 'debug' not in a['name'].lower() and 'source' not in a['name'].lower()
-                    and 'tools' not in a['name'].lower()
-                    and (p.get('asset_match') or '').lower() in a['name'].lower()]
-            if zips:
-                blob = get(zips[0]['browser_download_url'])
-                update.update(asset=zips[0]['name'], sha256=hashlib.sha256(blob).hexdigest())
+            rels = []
+        what, rel, asset = newer(p, rels if isinstance(rels, list) else [])
+        if what and not rel:
+            out.append((what, {}))
+        elif rel:
+            update = {'release': rel['tag_name']}
+            if asset:
+                blob = get(asset['browser_download_url'])
+                update.update(asset=asset['name'], sha256=hashlib.sha256(blob).hexdigest())
                 if p.get('ids_from') == 'kext':
-                    update['ids'] = kext_ids(blob)
-            out.append((f'released {tag}', update))
+                    ids = kext_ids(blob)
+                    # a release that carries somebody else's kext along brings
+                    # that one's devices too, and a Wi-Fi driver would be shown
+                    # to everybody with the Bluetooth chip it names
+                    strange = {i.split(':')[0] for i in ids} - {
+                        i.split(':')[0] for i in p.get('ids', [])}
+                    if strange:
+                        what += (f', and its kexts name devices of {len(strange)} vendor(s) '
+                                 'it did not; left for a person')
+                        update = {}
+                    else:
+                        update['ids'] = ids
+            out.append((what, update))
     release = dict(p, **next((u for _, u in out if u and 'release' in u), {}))
     if release.get('release'):
         seen = provenance(repo, release['release'], release.get('asset'),
@@ -358,7 +422,7 @@ def check(p, get=_get):
            'ai_tools': seen_ai['tools']}
     if any(p.get(k) != v for k, v in now.items()):
         out.append(('what its repository shows about AI tools changed', now))
-    if not out and head != p.get('commit') and p.get('commit'):
+    if not [u for _, u in out if u != {}] and head != p.get('commit') and p.get('commit'):
         out.append((f'moved to {head[:12]}, nothing recorded here changed', {'commit': head}))
     return out
 
@@ -417,7 +481,9 @@ def refresh(rows, get=_get, say=print):
         quotes_moved = any(u is None for _, u in found)
         for what, update in found:
             say(f'  {p["name"]}: {what}')
-            if update is None:
+            # None: its words changed, and nothing of it is written. {}: a release
+            # a person has to look at, which says nothing about the other fields
+            if not update:
                 left.append((p['name'], what))
             elif not quotes_moved:
                 p.update(update)
