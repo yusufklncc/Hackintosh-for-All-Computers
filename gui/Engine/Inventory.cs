@@ -408,7 +408,7 @@ public static class Inventory
         {
             var got = JsonSerializer.Deserialize(output, Carried.Default.InstallerPlan);
             if (got is not null) return (got, "");
-            return (null, Said(error, code));
+            return (null, Builder.Why(output, error, code));
         }
         catch (JsonException e) { return (null, e.Message); }
     }
@@ -421,7 +421,7 @@ public static class Inventory
                                            "--installer-script" };
         if (!legacy) arguments.Add("--no-legacy");
         var (output, error, code) = await Builder.Run(engine, arguments.ToArray());
-        return code == 0 ? (output, "") : ("", Said(error, code));
+        return code == 0 ? (output, "") : ("", Builder.Why(output, error, code));
     }
 
     /// <summary>Asks Apple. Opens a connection, so only a button calls it.</summary>
@@ -433,7 +433,7 @@ public static class Inventory
             var got = JsonSerializer.Deserialize(output, Carried.Default.Newest);
             if (got?.Choice is { } choice) return (choice, "");
             return (null, got?.Complaint is { Length: > 0 } said ? said
-                        : Said(error, code));
+                        : Builder.Why(output, error, code));
         }
         catch (JsonException e) { return (null, e.Message); }
     }
@@ -441,7 +441,7 @@ public static class Inventory
     public static async Task<(KextList? list, string complaint)> Kexts(Located engine)
     {
         var (output, error, code) = await Builder.Run(engine, "--inventory", "kexts");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             return (JsonSerializer.Deserialize(output, Carried.Default.KextList), "");
@@ -452,7 +452,7 @@ public static class Inventory
     public static async Task<(DeviceList? list, string complaint)> Devices(Located engine)
     {
         var (output, error, code) = await Builder.Run(engine, "--inventory", "devices");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             return (JsonSerializer.Deserialize(output, Carried.Default.DeviceList), "");
@@ -465,7 +465,7 @@ public static class Inventory
         var (output, error, code) = Program.MachineFile is { Length: > 0 } report
             ? await Builder.Run(engine, "--inventory", "community", "--machine", report)
             : await Builder.Run(engine, "--inventory", "community");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             return (JsonSerializer.Deserialize(output, Carried.Default.CommunityList), "");
@@ -479,7 +479,7 @@ public static class Inventory
         var (output, error, code) = Program.MachineFile is { Length: > 0 } report
             ? await Builder.Run(engine, "--inventory", "recovery", "--machine", report)
             : await Builder.Run(engine, "--inventory", "recovery");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             return (JsonSerializer.Deserialize(output, Carried.Default.RecoveryList), "");
@@ -490,7 +490,7 @@ public static class Inventory
     public static async Task<(StickList? list, string complaint)> Sticks(Located engine)
     {
         var (output, error, code) = await Builder.Run(engine, "--usb-list");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             return (JsonSerializer.Deserialize(output, Carried.Default.StickList), "");
@@ -501,7 +501,7 @@ public static class Inventory
     public static async Task<(OfflineList? list, string complaint)> Offline(Located engine)
     {
         var (output, error, code) = await Builder.Run(engine, "--offline-list");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             var list = JsonSerializer.Deserialize(output, Carried.Default.OfflineList);
@@ -513,7 +513,7 @@ public static class Inventory
     public static async Task<(About? about, string complaint)> Facts(Located engine)
     {
         var (output, error, code) = await Builder.Run(engine, "--inventory", "about");
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             return (JsonSerializer.Deserialize(output, Carried.Default.About), "");
@@ -538,7 +538,7 @@ public static class Inventory
     public static async Task<(EfiFacts? facts, string complaint)> Efi(Located engine, string efi)
     {
         var (output, error, code) = await Builder.Run(engine, "--inventory", "efi", "--out", efi);
-        if (code != 0) return (null, Said(error, code));
+        if (code != 0) return (null, Builder.Why(output, error, code));
         try
         {
             var facts = JsonSerializer.Deserialize(output, Carried.Default.EfiFacts);
@@ -551,9 +551,7 @@ public static class Inventory
     public static async Task<(string said, int code)> TakeOut(Located engine, string efi, string name)
     {
         var (output, error, code) = await Builder.Run(engine, "--community-remove", name, "--out", efi);
-        return (code == 0 ? output : Said(error, code), code);
+        return (code == 0 ? output : Builder.Why(output, error, code), code);
     }
 
-    static string Said(string error, int code) =>
-        error.Trim() is { Length: > 0 } said ? said : $"the engine exited {code}";
 }

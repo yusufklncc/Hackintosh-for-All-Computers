@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The window's own panes, with no screen and a stand-in for the engine:
+       pressed, stopped, switched and refused, and what they then show. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AssemblyName>WindowTests</AssemblyName>
+    <RootNamespace>WindowTests</RootNamespace>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../gui/Shell.csproj" />
+    <PackageReference Include="Avalonia.Headless" Version="11.*" />
+    <None Include="engine/fake.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

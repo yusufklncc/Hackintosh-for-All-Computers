@@ -58,7 +58,7 @@ public partial class MediaView : UserControl
         Stick.Embed();
         Ways.ItemsSource = _ways;
         Ways.SelectedIndex = 0;
-        Ways.SelectionChanged += async (_, _) => await Switch();
+        Ways.SelectionChanged += async (_, _) => { if (!_drawing) await Switch(); };
         Recovery.Changed += () => { Ready(); if (_step < Last) ShowStep(); };
         Stick.Changed += Ready;
         Build.SelectionChanged += (_, _) => { NoteBuild(); Ready(); };
@@ -88,11 +88,17 @@ public partial class MediaView : UserControl
         Body.Opacity = 1;
     }
 
+    /// <summary>The EFI the stick gets.</summary>
+    public void UseEfi(string folder) => Stick.UseEfi(folder);
+
     /// <summary>The machine the Machine pane shows has changed: judge again.</summary>
     public async Task MachineChanged()
     {
         await Recovery.Reload();
         Recommend();
+        // the list of whole installers says which are past the machine too
+        NoteBuild();
+        Ready();
     }
 
     /// <summary>Mark the way this machine's network makes sensible.
@@ -111,29 +117,35 @@ public partial class MediaView : UserControl
                 _ => false,
             };
         var at = Ways.SelectedIndex;
+        // before the list is drawn again: emptying it is a change of selection,
+        // which counted as somebody's, and the first look never landed where it
+        // should have
+        var chosen = _switched;
+        _drawing = true;
         Ways.ItemsSource = null;
         Ways.ItemsSource = _ways;
         // the first look lands on the recommended way; after that, the choice
         // somebody made stands
-        Ways.SelectedIndex = _switched ? at
+        Ways.SelectedIndex = chosen ? at
                            : Math.Max(0, _ways.FindIndex(w => w.Recommended));
+        _drawing = false;
         WayNote.Text = verdict switch
         {
             "ready" => "This machine has a network card macOS drives, so recovery can finish.",
             "cable" => "Recovery works on this machine over an Ethernet cable: its Wi-Fi has no macOS driver.",
-            "no" => "Nothing on this machine connects under macOS, so recovery would boot "
-                  + "and then have nothing to download with. The no-network way is the one that finishes.",
+            "no" => "No driver here takes a network card in this machine, so recovery would most "
+                  + "likely boot and have nothing to download with. The no-network way needs none.",
             _ => "Whether this machine can download during the install is not known. "
                + "Open its report on the Machine pane to find out.",
         };
     }
 
-    bool _switched;
+    bool _switched, _drawing;
 
     async Task Switch()
     {
         var way = Chosen;
-        _switched = _loaded is not null;
+        _switched = Body.IsVisible;      // nobody has chosen before it is there to choose from
         Step2.Text = way == "image" ? "2 · FROM WHICH INSTALLER APP" : "2 · WHICH MACOS";
         Recovery.IsVisible = way == "recovery";
         Offline.IsVisible = way == "offline";
@@ -206,14 +218,17 @@ public partial class MediaView : UserControl
         Cataloguing.Say(null);
         if (list is null) { BuildNote.Text = complaint; _catalog = null; return; }
         Build.ItemsSource = list.Macos;
-        Build.SelectedIndex = list.Macos.Count > 0 ? 0 : -1;
+        // the newest this machine runs, as the recovery list starts with
+        var fits = list.Macos.FindIndex(m => !Recovery.Beyond(m.Name));
+        Build.SelectedIndex = list.Macos.Count == 0 ? -1 : Math.Max(0, fits);
         NoteBuild();
     }
 
     void NoteBuild()
     {
         BuildNote.Text = Build.SelectedItem is OfflineChoice c
-            ? $"{c.Detail}. Every build Apple still serves for Intel Macs is listed."
+            ? (Recovery.Beyond(c.Name) ? "Beyond this machine. " : "")
+              + $"{c.Detail}. Every build Apple still serves for Intel Macs is listed."
             : "";
     }
 
@@ -236,31 +251,55 @@ public partial class MediaView : UserControl
                               + $"and UnPlugged.command on {stick.Exfat}."),
             _ => (false, ""),
         };
-        Go.IsEnabled = ok;
+        Go.IsEnabled = ok && !_busy;
         // the bottom line belongs to the step on screen; this is the last one's
         if (_step == Last) GoNote.Text = why;
+    }
+
+    /// <summary>Something is being put on a stick: that stick, and one thing.</summary>
+    bool _busy;
+
+    void Hold(bool on)
+    {
+        _busy = on;
+        Stick.Held = on;
+        Ways.IsEnabled = Steps.IsEnabled = !on;
+        StepBack.IsEnabled = !on && _step > 1;
     }
 
     async Task Run()
     {
         var stick = Stick.Selected;
-        if (stick is null) return;
+        if (stick is null || _busy) return;
+        Hold(true);
         Go.IsEnabled = false;
         try
         {
             if (Chosen == "recovery") await RunRecovery(stick);
             else if (Chosen == "offline") await RunOffline(stick);
         }
+        catch (Exception e)
+        {
+            Stick.Say("The stick is not finished", e.Message, null);
+        }
         finally
         {
+            Hold(false);
             Ready();
         }
     }
 
     async Task RunRecovery(Stick stick)
     {
-        // the recovery pane draws its own progress; it is visible above
-        if (!await Recovery.FetchTo(stick)) return;
+        // the recovery pane draws its own progress, on the step before this one:
+        // neither that nor why it failed was anywhere to be seen from here
+        void Tell(string title, string body, string? next) => Stick.Say(title, body, next);
+        Recovery.Told += Tell;
+        bool fetched;
+        try { fetched = await Recovery.FetchTo(stick); }
+        finally { Recovery.Told -= Tell; }
+        if (!fetched) return;
+        Stick.Say($"Copying the EFI onto {stick.Name}…", "", null);
         if (!await Stick.PlaceEfi(stick)) return;
         StickMade?.Invoke();
         Stick.Say($"{stick.Name} is ready",

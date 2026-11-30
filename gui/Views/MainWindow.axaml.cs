@@ -16,8 +16,10 @@ public partial class MainWindow : Window
         // about: the table, the builder's answers and the stick's advice
         ReportPart.Switched += async _ =>
         {
+            BuilderPane.MachineChanged();
             await MachineInfo.Reload();
             await StickPane.MachineChanged();
+            await DevicesPane.MachineChanged(ToDevices.IsChecked == true);
         };
         _ = Standing();
         UpdateNote.Click += async (_, _) => { ToAbout.IsChecked = true; await Swap(); };
@@ -26,9 +28,18 @@ public partial class MainWindow : Window
         // the way through: each pane hands on to the next, and the sidebar
         // ticks what has been done
         MachineInfo.BuildRequested += async () => { ToBuilder.IsChecked = true; await Swap(); };
-        BuilderPane.StickRequested += async () => { ToStick.IsChecked = true; await Swap(); };
+        BuilderPane.StickRequested += async () =>
+        {
+            if (BuilderPane.BuiltAt is { } efi) StickPane.UseEfi(efi);
+            ToStick.IsChecked = true;
+            await Swap();
+        };
         MachineInfo.Read += () => MachineDone.IsVisible = true;
-        BuilderPane.Built += () => EfiDone.IsVisible = true;
+        BuilderPane.Built += () =>
+        {
+            EfiDone.IsVisible = true;
+            if (BuilderPane.BuiltAt is { } efi) StickPane.UseEfi(efi);
+        };
         StickPane.StickMade += () => StickDone.IsVisible = true;
         // once, at the start, unless switched off or drawing a screenshot: a
         // render pass asking GitHub would make every build depend on it

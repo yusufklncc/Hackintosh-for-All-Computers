@@ -265,6 +265,14 @@ public partial class DevicesView : UserControl
     // handler starts a Swap of its own, so two arrive together, and the second
     // returned to a pane that had not been filled yet. The screenshot pass
     // caught it on an empty list.
+    /// <summary>Another machine: which cards fit it, and the form that reports one
+    /// filled in with it, are read again.</summary>
+    public Task MachineChanged(bool shown)
+    {
+        _loaded = null;
+        return shown ? Load() : Task.CompletedTask;
+    }
+
     public Task Load()
     {
         // and a read that threw is not a read: keeping the faulted task would

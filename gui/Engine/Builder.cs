@@ -23,9 +23,25 @@ public static class Builder
     static readonly string ExeName =
         OperatingSystem.IsWindows() ? "EFIBuilderEngine.exe" : "EFIBuilderEngine";
 
+    /// <summary>Another engine, for the window's tests and nothing else.</summary>
+    internal static Located? StandIn;
+
+    /// <summary>Why a run failed, in the engine's words: on stderr where it has
+    /// any, and otherwise the end of what it printed. A refusal is printed, and
+    /// was shown as "the engine exited 1".</summary>
+    public static string Why(string output, string error, int code)
+    {
+        if (error.Trim() is { Length: > 0 } said) return said;
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                          .Where(l => !l.StartsWith('{')).TakeLast(6).ToList();
+        return lines.Count > 0 ? string.Join("\n", lines) : $"the engine exited {code}";
+    }
+
     /// <summary>Where the engine is, or null with a sentence saying where it was looked for.</summary>
     public static Located? Find(out string complaint)
     {
+        complaint = "";
+        if (StandIn is not null) return StandIn;
         var beside = AppContext.BaseDirectory;
         // beside the window, or in the folder the engine ships as. It is a
         // folder build now: a one-file build unpacked itself into a temporary
@@ -306,8 +322,7 @@ public static class Builder
             : new[] { "--describe", "--machine", report };
         var (output, error, code) = await Run(engine, arguments);
         if (code != 0)
-            return (null, error.Trim() is { Length: > 0 } said ? said
-                                                              : $"the engine exited {code}");
+            return (null, Why(output, error, code));
         try
         {
             var doc = JsonSerializer.Deserialize(output, Payload.Default.MachineDocument);

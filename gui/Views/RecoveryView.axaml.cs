@@ -173,6 +173,13 @@ public partial class RecoveryView : UserControl
         return _fetched;
     }
 
+    /// <summary>What this pane says, as it says it: for whoever shows it elsewhere.</summary>
+    public event Action<string, string, string?>? Told;
+
+    /// <summary>Whether a macOS of that name is past what the machine runs.</summary>
+    public bool Beyond(string name) =>
+        (Which.ItemsSource as IEnumerable<RecoveryChoice>)?.Any(c => c.Name == name && c.Past) == true;
+
     // the stick a download goes onto, so that it is that one when it starts
     string _key = "";
 
@@ -297,6 +304,7 @@ public partial class RecoveryView : UserControl
                 Bar.IsIndeterminate = false;
                 Bar.Value = Math.Clamp(mb / whole * 100, 0, 100);
                 Done.Text = $"{mb:0.0} / {whole:0.0} MB   {mb / whole * 100:0}%";
+                Told?.Invoke($"Downloading {choice.Titled}…", $"{Done.Text}   {Rate.Text}".TrimEnd(), null);
 
                 var now = DateTime.UtcNow;
                 seen.Enqueue((now, mb));
@@ -363,5 +371,6 @@ public partial class RecoveryView : UserControl
         ResultText.Text = body;
         ResultNext.Text = next ?? "";
         ResultNext.IsVisible = next is not null;
+        Told?.Invoke(title, body, next);
     }
 }

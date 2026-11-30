@@ -144,8 +144,13 @@ public partial class MachineView : UserControl
     /// <summary>Read the machine again: after a report was opened, or closed.</summary>
     public System.Threading.Tasks.Task Reload() => Load();
 
+    // which reading is the newest. The first takes tens of seconds on Windows, and
+    // a report opened meanwhile was drawn over by it when it came
+    int _reading;
+
     async System.Threading.Tasks.Task Load()
     {
+        var mine = ++_reading;
         // Reading a machine takes as long as that machine takes, and on Windows
         // the hardware queries are tens of seconds. An empty table for half a
         // minute looks like a program that has failed, so it says what it is
@@ -160,6 +165,7 @@ public partial class MachineView : UserControl
 
         Reading.Say(Program.MachineFile is null ? "Reading this machine…" : "Reading the report…");
         var (machine, complaint) = await Builder.Describe(engine, Program.MachineFile);
+        if (mine != _reading) return;
         Reading.Say(null);
         if (machine is null) { NoMachine(complaint); return; }
         // A Mac gets the note and the table both: the table is what it has,

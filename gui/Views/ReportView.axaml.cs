@@ -43,7 +43,23 @@ public partial class ReportView : UserControl
         });
         var path = picked.FirstOrDefault()?.TryGetLocalPath();
         if (path is null) return;
+        await Switch(path);
+    }
+
+    /// <summary>Show the machine in a report, if it is one. A file that is not used
+    /// to become the machine everything else was about, refused or not.</summary>
+    public async Task<bool> Switch(string path)
+    {
+        var engine = Builder.Find(out var missing);
+        if (engine is null) { Show("No engine", missing, null); return false; }
+        var (machine, complaint) = await Builder.Describe(engine, path);
+        if (machine is null)
+        {
+            Show("That is not a report this can read", complaint, null);
+            return false;
+        }
         Showing_(path);
+        return true;
     }
 
     void Showing_(string? report, bool quiet = false)

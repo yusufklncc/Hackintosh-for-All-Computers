@@ -749,8 +749,11 @@ def main():
             # load_machine answers (machine, where it came from); the verdict
             # wants the machine. Nothing passed --machine here until the window
             # did, which is when the tuple went in whole.
-            carried = load_machine(a.machine)[0] if a.machine else None
-            document = inventory.recoveries(carried)
+            carried, refused = load_machine(a.machine) if a.machine else (None, '')
+            document = inventory.recoveries({} if a.machine and carried is None else carried)
+            if a.machine and carried is None:
+                # not this computer's answer, under the name of another
+                document.update(network='unknown', network_note=refused)
         elif a.inventory == 'efi':
             # the folder a build wrote, read back for the cards shown after it
             document = inventory.efi(a.out)
@@ -1475,6 +1478,9 @@ def main():
         os.unlink(notes_file)
     if props_file:
         os.unlink(props_file)
+    # an EFI is on the disk now, whatever is still asked: a front end that stops
+    # here used to say that nothing was
+    UI.emit(t='written', out=str(Path(a.out).resolve()))
     complaint = community_step(hw, target, a)
     if complaint:
         print(f'      {YELLOW}{complaint}{RESET}')
@@ -1486,8 +1492,8 @@ def main():
 
     print(f'\n  Copy the {BOLD}EFI{RESET} folder from {BOLD}{a.out}{RESET} to the EFI '
           f'partition of your USB drive.')
-    print(f'  {DIM}ROM is still a placeholder - set it to your own MAC address, see the '
-          f'README Post Installation section.{RESET}')
+    print(f'  {DIM}ROM is still a placeholder - set it to your own MAC address: '
+          f'yusufklncc.github.io/Hackintosh-for-All-Computers/post-installation{RESET}')
     # where it went, as a value rather than as a sentence a front end would have
     # to read back out of the transcript
     UI.emit(t='built', out=str(Path(a.out).resolve()))
@@ -1593,7 +1599,9 @@ if __name__ == '__main__':
         # a message rather than a number is how the tools refuse; printing it
         # before the pause is the whole point of pausing
         if isinstance(exc.code, str):
-            print(exc.code)
+            # on stderr, as a reason is: what a front end reads on stdout is a
+            # document, and one that was refused looked like one that was empty
+            print(exc.code, file=sys.stdout if UI.protocol else sys.stderr)
             UI.fatal(exc.code)
             code = 1
         else:

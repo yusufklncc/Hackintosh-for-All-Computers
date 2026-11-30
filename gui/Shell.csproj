@@ -38,6 +38,9 @@
     <AssemblyMetadata Include="CommitTime" Value="$(CommitTime)" Condition="'$(CommitTime)' != ''" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="WindowTests" />
+  </ItemGroup>
+  <ItemGroup>
     <AvaloniaResource Include="Assets/Fonts/*.ttf" />
     <AvaloniaResource Include="Assets/Icon/png/*.png" />
     <!-- may be empty: a release with no icon falls back to the

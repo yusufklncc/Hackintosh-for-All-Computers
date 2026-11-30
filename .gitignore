@@ -40,3 +40,5 @@ gui.tests/obj/
 gui/dist-app/
 _site/
 .community-cache/
+gui.tests/window/bin/
+gui.tests/window/obj/

@@ -270,7 +270,15 @@ public partial class BuilderView : UserControl
         Begin.IsEnabled = false;
         _ended = new TaskCompletionSource<string>();
 
-        var session = Session.Start(engine, _out);
+        Session session;
+        try { session = Session.Start(engine, _out); }
+        catch (Exception e)
+        {
+            // an async void above this: what is thrown here ends the program
+            Say(new[] { new TextSpan("bad", "the engine could not be started: " + e.Message) });
+            Done(1, null);
+            return;
+        }
         _session = session;
         // only the run on screen speaks: one stopped to go back still has a
         // last line or two in its pipe, and its "done" would end the new one
@@ -283,8 +291,9 @@ public partial class BuilderView : UserControl
         {
             await session.Read();
         }
-        catch (IOException e)
+        catch (Exception e)
         {
+            if (!Mine()) return;
             Say(new[] { new TextSpan("bad", "the engine stopped talking: " + e.Message) });
             Done(1, null);
         }
@@ -302,6 +311,7 @@ public partial class BuilderView : UserControl
 
     void Halt()
     {
+        var written = _session?.Written;
         _session?.Stop();
         _session = null;
         Prompt.IsVisible = false;
@@ -311,7 +321,29 @@ public partial class BuilderView : UserControl
         Standby.IsVisible = true;
         Begin.IsEnabled = true;
         StandbyTitle.Text = "Stopped";
-        StandbyText.Text = "Nothing was written. Starting again asks from the top.";
+        // the community questions come after the EFI is written
+        StandbyText.Text = written is null
+            ? "Nothing was written. Starting again asks from the top."
+            : $"The EFI is written, at {written}. What was still being asked about was not added.";
+        if (written is not null)
+        {
+            _built = written;
+            ToStick.IsVisible = true;
+            Built?.Invoke();
+        }
+    }
+
+    /// <summary>The EFI the last run wrote, or null before one has.</summary>
+    public string? BuiltAt => _built;
+
+    /// <summary>Another machine is being shown, so the questions asked for the one
+    /// before are not about it.</summary>
+    public void MachineChanged()
+    {
+        if (_session is not null) Halt();
+        StandbyText.Text = Program.MachineFile is null
+            ? "This builds for the machine it runs on."
+            : $"This builds for the machine in {Path.GetFileName(Program.MachineFile)}.";
     }
 
     // ---- what it said ----------------------------------------------------
@@ -699,8 +731,8 @@ public partial class BuilderView : UserControl
         var added = efi is null ? new List<AddedDriver>() : Inventory.Added(efi);
         Added.IsVisible = added.Count > 0;
         if (efi is null || added.Count == 0) return;
-        AddedNote.Text = "Experimental, and somebody else's. Taking one out puts back "
-                       + "what it changed. Without this program: in OC, rename "
+        AddedNote.Text = "Somebody else's. Taking one out puts back what it changed and keeps "
+                       + "what you did. Without this program: in OC, rename "
                        + "config-without-community.plist to config.plist.";
         foreach (var d in added)
         {

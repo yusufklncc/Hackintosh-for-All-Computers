@@ -203,6 +203,10 @@ jobs:
       - name: The updater puts back what it could not replace
         run: dotnet run --project gui.tests/Updater.csproj -c Release
 
+      # and its panes, pressed and stopped and refused, with no screen
+      - name: The window does what it says
+        run: dotnet run --project gui.tests/window/Window.csproj -c Release
+
       - name: X server for the Linux run
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb

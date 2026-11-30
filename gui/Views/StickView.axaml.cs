@@ -305,6 +305,26 @@ public partial class StickView : UserControl
     public Stick? Selected => Which.SelectedItem as Stick;
     public string Efi => _efi;
 
+    /// <summary>The EFI that was just built, wherever it was put. It used to be the
+    /// one in the default folder, which can be another machine's from last week.</summary>
+    public void UseEfi(string folder)
+    {
+        _efi = folder;
+        EfiFrom.Text = _efi;
+        Describe();
+    }
+
+    /// <summary>Hold the choice while something is being written to it.</summary>
+    public bool Held
+    {
+        set
+        {
+            Which.IsEnabled = Again.IsEnabled = PickEfi.IsEnabled = Typed.IsEnabled = !value;
+            if (value) Erase.IsEnabled = false;
+            else Describe();
+        }
+    }
+
     public void Embed()
     {
         Head.IsVisible = false;

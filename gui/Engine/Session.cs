@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -65,6 +66,14 @@ public sealed class Session
         {
             info.ArgumentList.Add("--machine");
             info.ArgumentList.Add(report);
+            // the tables that were saved beside it, which is where a report puts
+            // them: carried along and never looked at, the SSDTs were not offered
+            var tables = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report))!, "ACPI");
+            if (Directory.Exists(tables) && Directory.EnumerateFiles(tables, "*.aml").Any())
+            {
+                info.ArgumentList.Add("--acpi-tables");
+                info.ArgumentList.Add(tables);
+            }
         }
 
         var process = new Process { StartInfo = info };
@@ -76,11 +85,27 @@ public sealed class Session
     public async Task Read()
     {
         Builder.Begin();
-        try { await ReadAll(); }
+        // read as it comes: a pipe nobody reads fills, and the engine waits on it.
+        // And kept, because what a crash says is all that says why
+        var last = new Queue<string>();
+        var errors = Task.Run(async () =>
+        {
+            while (await _process.StandardError.ReadLineAsync() is { } line)
+                lock (last)
+                {
+                    if (line.Trim().Length == 0) continue;
+                    last.Enqueue(line.Length > 400 ? line[..400] : line);
+                    while (last.Count > 12) last.Dequeue();
+                }
+        });
+        try { await ReadAll(errors, last); }
         finally { Builder.End(); }
     }
 
-    async Task ReadAll()
+    /// <summary>The folder an EFI was written to in this run, once it has been.</summary>
+    public string? Written { get; private set; }
+
+    async Task ReadAll(Task errors, Queue<string> last)
     {
         string? built = null;
         while (await _process.StandardOutput.ReadLineAsync() is { } line)
@@ -122,6 +147,9 @@ public sealed class Session
                                                      Text(r, "verdict") ?? "", Text(r, "detail") ?? ""));
                         Hardware?.Invoke(Text(root, "source") ?? "", rows);
                         break;
+                    case "written":
+                        Written = Text(root, "out");
+                        break;
                     case "built":
                         built = Text(root, "out");
                         break;
@@ -139,6 +167,13 @@ public sealed class Session
         // A protocol run ends with a "done" line. If the engine died before
         // writing one - a traceback, a killed subprocess - nobody was told,
         // and a front end waiting for that line waits for ever.
+        await Task.WhenAny(errors, Task.Delay(2000));
+        if (!_finished)
+        {
+            string[] why;
+            lock (last) why = last.ToArray();
+            foreach (var line in why) Said?.Invoke(new[] { new TextSpan("bad", line) });
+        }
         if (!_finished)
             Finished?.Invoke(_process.ExitCode == 0 ? 1 : _process.ExitCode, built);
     }
