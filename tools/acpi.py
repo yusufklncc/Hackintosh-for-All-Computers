@@ -189,6 +189,10 @@ def load(work):
     spec = importlib.util.spec_from_file_location('SSDTTime', work / 'SSDTTime.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # it asks Finder to show every table it writes. Taken out of the class, so
+    # that no instance does it, whoever makes one: quiet_screen silences the
+    # one it is given, and a test that made its own opened a window per run
+    module.reveal.Reveal.reveal = lambda *_args, **_kw: ('', '', 0)
     return module
 
 

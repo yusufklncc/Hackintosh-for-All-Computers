@@ -895,6 +895,11 @@ def unattended_ssdts():
         work = acpi.prepare(Path(tmp) / 'w')
         module = acpi.load(work)
         ssdt = module.SSDT()
+        # the real tool, as any caller gets it, with what it would run counted
+        ran = []
+        ssdt.re.r.run = lambda *a, **_k: ran.append(a) or ('', '', 0)
+        ssdt.re.reveal(str(work), True)
+        check('and the real tool asks nothing of Finder, however it is made', not ran, ran)
         ssdt.u.grab = acpi._auto_grab
         with contextlib.redirect_stdout(io.StringIO()):
             ssdt.dsdt = ssdt.load_dsdt(str(Path('tools/fixtures/acpi').resolve()))
