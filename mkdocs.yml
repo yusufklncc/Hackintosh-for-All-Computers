@@ -92,7 +92,6 @@ plugins:
             Make the USB stick: USB belleği hazırlayın
             A stick that needs no network: İnternet gerektirmeyen bellek
             Building the stick on a Mac: Belleği bir Mac üzerinde hazırlamak
-            macOS images: macOS imajları
             Install: Yükleme
             Adjust BIOS settings: BIOS ayarlarını yapın
             First boot: İlk açılış
@@ -139,7 +138,6 @@ nav:
       - Make the USB stick: usb.md
       - A stick that needs no network: offline.md
       - Building the stick on a Mac: mac-installer.md
-      - macOS images: images.md
   - Install:
       - Adjust BIOS settings: bios.md
       - First boot: first-boot.md

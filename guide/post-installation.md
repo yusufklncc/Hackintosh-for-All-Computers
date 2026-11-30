@@ -20,7 +20,7 @@ Open `config.plist` with TextEdit.
     right. Not here.
 
     Any other value refuses to boot macOS released before that Mac model, and
-    this repository ships images back to Yosemite. From macOS 12 the value also
+    these configs are used back to Yosemite. From macOS 12 the value also
     has to match the SMBIOS, and 101 of the configs here use a Mac model that
     predates the T2 chip and has no Secure Boot model at all. Apple Secure Boot
     additionally rejects unsigned kernel extensions, which is most of what this

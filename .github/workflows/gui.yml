@@ -19,6 +19,11 @@ on:
   pull_request:
     paths: ['gui/**', 'tools/**', 'data/**', 'vendor/**']
 
+# read, and nothing else: what runs here builds and checks, and the tools it
+# installs on the way are other people's. A job that has to write says so itself.
+permissions:
+  contents: read
+
 jobs:
   shell:
     strategy:

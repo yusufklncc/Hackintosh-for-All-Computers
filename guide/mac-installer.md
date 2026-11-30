@@ -17,7 +17,7 @@ This is the long way round. Take it when:
 - **and** it is a legacy BIOS machine, or you want the same stick to work on
   one;
 - **and** you would rather have Apple's own installer than a
-  [ready image](images.md) somebody else prepared.
+  ready image somebody else prepared.
 
 !!! danger "Before you start, unmount anything called `USB` or `EFI`"
     Both the program, in v1.0.8 and earlier, and the commands on this page find

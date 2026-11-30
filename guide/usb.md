@@ -5,19 +5,17 @@ title: Make the USB stick
 # Make the USB stick
 
 The stick needs two things: the `EFI` folder you just built, and macOS itself.
-There are two ways to get the second, and they lead to different sticks.
+The **USB stick** pane offers three ways to get the second, all from Apple.
 
 | | Where macOS comes from | What it costs |
 |---|---|---|
-| **Recovery** | The program downloads it | About 700 MB. Boots, connects, and downloads the rest of macOS on the machine being converted. Needs a network card macOS already drives. Any 2 GB stick. |
-| **A ready image** | You download it from this site | 12 GB or so of `.raw`, written with balenaEtcher. Installs with no network at all. 16 GB stick or larger. |
+| **Recovery** | The program downloads it from Apple | About 700 MB. Boots, connects, and downloads the rest of macOS on the machine being converted. Needs a network card macOS already drives. Any 2 GB stick. |
+| **No network** | The program downloads Apple's whole installer | 6 to 19 GB, High Sierra and later. Installs with no network at all. 32 GB stick for Sequoia and Tahoe, 16 GB for the rest. See [A stick that needs no network](offline.md). |
+| **Installer image** | An *Install macOS* app you already have | On a Mac only. See [Building the stick on a Mac](mac-installer.md). |
 
-Recovery is the shorter road and the one the program can do end to end. An image
-is the answer when the machine has no network macOS can use during the install,
-or when the connection is too slow to trust.
-
-The program can also build that kind of stick itself, from Apple's own
-installer and on any system: see [A stick that needs no network](offline.md).
+Recovery is the shorter road. **No network** is the answer when the machine has
+no network macOS can use during the install, or when the connection is too slow
+to trust.
 
 ## With recovery - the program does all of it
 
@@ -64,35 +62,19 @@ and the installer downloads the rest of macOS itself.
     | *Recovery cannot finish on this machine* | Neither card is driven. The pane marks **No network** instead - see [A stick that needs no network](offline.md) - or fit a supported card. |
     | *Not known for this machine* | No report to read. It will not guess. |
 
-## With an image
-
-1. Take a `.raw` from [macOS images](images.md) and extract it from the zip.
-
-2. Download [balenaEtcher](https://www.balena.io/etcher/). Click **Flash from
-   file** and choose the `.raw`, click **Select target** and choose the USB
-   drive, then **Flash!**
-
-    ![Flashing the image with balenaEtcher](https://user-images.githubusercontent.com/78423442/154849816-0a04602a-9064-4780-9d4e-ed86254b4fea.png)
-
-3. When it finishes, unplug the stick and plug it back in. An `EFI` partition
-   appears in *My Computer*.
-
-4. Copy your `EFI` folder into that partition, replacing what is there. The
-   **USB stick** pane will do it if the partition shows up in its list;
-   otherwise drag it across yourself.
-
 Now you can boot from USB.
 
 !!! danger "Before you sign in to anything Apple"
-    Each `config.plist` ships with a serial number, MLB and UUID of its own, but
-    everyone who downloads the same file shares them, and `ROM` is a placeholder
-    (`11:22:33:44:55:66`) because it has to be your own machine's MAC address.
+    The program gives each build a serial number, MLB and UUID of its own, but
+    `ROM` is a placeholder (`11:22:33:44:55:66`) because it has to be your own
+    machine's MAC address. A config taken ready-made from a download shares all
+    four with everyone who took it.
 
     Generate your own with the [Post installation](post-installation.md) steps
     before signing in to iCloud, iMessage or FaceTime.
 
 !!! tip "If you have a Mac, and the target is a legacy BIOS machine"
-    There is a third way: build a full offline installer, the EFI and legacy
+    **Installer image** builds a full offline installer, the EFI and legacy
     boot onto one stick, inside a disk image you can clone again later. See
     [Building the stick on a Mac](mac-installer.md).
 

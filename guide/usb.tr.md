@@ -5,19 +5,17 @@ title: USB belleği hazırlayın
 # USB belleği hazırlayın
 
 Belleğin iki şeye ihtiyacı var: az önce derlediğiniz `EFI` klasörü ve macOS'un
-kendisi. İkincisini almanın iki yolu var ve ikisi farklı bellekler üretiyor.
+kendisi. **USB stick** paneli ikincisi için üç yol sunar, üçü de Apple'dan.
 
 | | macOS nereden gelir | Bedeli |
 |---|---|---|
-| **Recovery** | Programı indirir | Yaklaşık 700 MB. Açılır, bağlanır ve macOS'un kalanını kurulum yapılan makinede indirir. macOS'un zaten sürdüğü bir ağ kartı ister. Herhangi bir 2 GB bellek yeter. |
-| **Hazır imaj** | Bu siteden indirirsiniz | 12 GB civarı `.raw`, balenaEtcher ile yazılır. Hiç ağ olmadan kurar. 16 GB ve üzeri bellek gerekir. |
+| **Recovery** | Program Apple'dan indirir | Yaklaşık 700 MB. Açılır, bağlanır ve macOS'un kalanını kurulum yapılan makinede indirir. macOS'un zaten sürdüğü bir ağ kartı ister. Herhangi bir 2 GB bellek yeter. |
+| **No network** | Program Apple'ın bütün yükleyicisini indirir | 6-19 GB, High Sierra ve sonrası. Hiç ağ olmadan kurar. Sequoia ve Tahoe için 32 GB, diğerleri için 16 GB bellek. Bkz. [İnternet gerektirmeyen bellek](offline.md). |
+| **Installer image** | Elinizdeki bir *Install macOS* uygulaması | Yalnızca Mac'te. Bkz. [Belleği bir Mac üzerinde hazırlamak](mac-installer.md). |
 
-Recovery daha kısa yol ve programın baştan sona yapabildiği yol. İmaj ise
-makinenin kurulum sırasında macOS'un kullanabileceği bir ağı yoksa, ya da
-bağlantı güvenilmeyecek kadar yavaşsa devreye giren cevap.
-
-Program bu tür bir belleği Apple'ın kendi kurulum paketiyle, her sistemde
-kendisi de hazırlayabilir: [İnternet gerektirmeyen bellek](offline.md).
+Recovery daha kısa yol. **No network** ise makinenin kurulum sırasında macOS'un
+kullanabileceği bir ağı yoksa, ya da bağlantı güvenilmeyecek kadar yavaşsa
+devreye giren cevap.
 
 ## Recovery ile — hepsini program yapar
 
@@ -63,35 +61,19 @@ Onu seçin; yükleyici macOS'un kalanını kendisi indirir.
     | *Recovery cannot finish on this machine* | İki kart da sürülmüyor. Panel bunun yerine **No network** yolunu işaretler — bkz. [İnternet gerektirmeyen bellek](offline.md) — ya da desteklenen bir kart takın. |
     | *Not known for this machine* | Okunacak rapor yok. Tahmin etmez. |
 
-## İmaj ile
-
-1. [macOS imajları](images.md) sayfasından bir `.raw` alın ve zip'ten çıkarın.
-
-2. [balenaEtcher](https://www.balena.io/etcher/) indirin. **Flash from file** ile
-   `.raw` dosyasını, **Select target** ile USB sürücüyü seçin, sonra **Flash!**
-
-    ![balenaEtcher ile imajı yazmak](https://user-images.githubusercontent.com/78423442/154849816-0a04602a-9064-4780-9d4e-ed86254b4fea.png)
-
-3. Bitince belleği çıkarıp tekrar takın. *Bilgisayarım* içinde bir `EFI` bölümü
-   belirir.
-
-4. `EFI` klasörünüzü o bölüme, oradakinin üzerine kopyalayın. **USB stick**
-   paneli, bölüm listesinde görünürse bunu sizin için yapar; görünmezse elle
-   sürükleyin.
-
 Artık USB'den açabilirsiniz.
 
 !!! danger "Apple hesabınıza girmeden önce"
-    Her `config.plist` kendi seri numarası, MLB ve UUID'siyle gelir; ama aynı
-    dosyayı indiren herkes bunları paylaşır, ve `ROM` bir yer tutucudur
-    (`11:22:33:44:55:66`) çünkü sizin kendi makinenizin MAC adresi olmak
-    zorundadır.
+    Program her derlemeye kendi seri numarasını, MLB'sini ve UUID'sini verir; ama
+    `ROM` bir yer tutucudur (`11:22:33:44:55:66`), çünkü sizin kendi makinenizin
+    MAC adresi olmak zorundadır. Hazır indirilen bir config ise dördünü de onu
+    indiren herkesle paylaşır.
 
     iCloud, iMessage veya FaceTime'a girmeden önce
     [Yükleme sonrası](post-installation.md) adımlarıyla kendinizinkini üretin.
 
 !!! tip "Elinizde bir Mac varsa ve hedef legacy BIOS bir makineyse"
-    Üçüncü bir yol daha var: tam offline yükleyiciyi, EFI'yi ve legacy açılışı
+    **Installer image**: tam offline yükleyiciyi, EFI'yi ve legacy açılışı
     tek bellekte, sonradan tekrar klonlayabileceğiniz bir disk imajı içinde
     kurmak. Bkz. [Belleği bir Mac üzerinde hazırlamak](mac-installer.md).
 

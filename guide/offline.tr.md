@@ -23,7 +23,7 @@ kurulu. UnPlugged, recovery içinde Apple'ın kurulum paketinden
 
 Apple'ın Intel Mac'ler için hâlâ sunduğu her yapı listelenir; High Sierra'dan
 Tahoe'ya, eski ara sürümler dahil. Kurulum paketi 6–19 GB arası; **16 GB veya
-üzeri** bir bellek kullanın, Tahoe için **32 GB**.
+üzeri** bir bellek kullanın, Sequoia ve Tahoe için **32 GB**.
 
 !!! note "Sonoma ve sonrası Monterey'in recovery'siyle açılır"
     Sonoma'dan itibaren recovery FAT32 ve ExFAT bölümleri okuyamıyor, yani

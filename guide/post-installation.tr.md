@@ -20,7 +20,7 @@ title: Yükleme sonrası
     kurulumlar için haklıdırlar. Burada değil.
 
     Başka herhangi bir değer, o Mac modelinden önce çıkmış macOS sürümlerini
-    açmayı reddeder; bu depo ise Yosemite'e kadar imaj taşıyor. macOS 12'den
+    açmayı reddeder; bu config'ler ise Yosemite'e kadar kullanılıyor. macOS 12'den
     itibaren değerin SMBIOS ile eşleşmesi de gerekiyor, ve buradaki config'lerin
     101'i T2 yongasından önceki bir Mac modeli kullanıyor — onların Secure Boot
     modeli hiç yok. Apple Secure Boot ayrıca imzasız çekirdek uzantılarını

@@ -23,7 +23,7 @@ starts it, with no connection.
 
 Every build Apple still serves for Intel Macs is offered, High Sierra to Tahoe,
 older point releases included. The installer is 6 to 19 GB, so use a stick of
-**16 GB or more** - **32 GB** for Tahoe.
+**16 GB or more** - **32 GB** for Sequoia and Tahoe.
 
 !!! note "Sonoma and later boot Monterey's recovery"
     Recovery from Sonoma onwards cannot read a FAT32 or ExFAT partition, so it

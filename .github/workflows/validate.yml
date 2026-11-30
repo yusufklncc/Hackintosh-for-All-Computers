@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# read, and nothing else: what runs here builds and checks, and the tools it
+# installs on the way are other people's. A job that has to write says so itself.
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest

@@ -50,12 +50,12 @@ cevap farklı. EFI bölümünün köküne bakın.
     için bkz.
     [Belleği bir Mac üzerinde hazırlamak](mac-installer.md#6-efi-bölümünü-legacy-biosta-açılabilir-yapın).
 
-=== "Hazır bir imaj (Clover)"
+=== "Üzerinde Clover olan bir bellek"
 
     `boot6`, `boot7`, `boot9` ve diğerleri **Clover'ın** üçüncü aşama
-    dosyaları, ve bu sitedeki [imajlardan](images.md) biriyle yazılmış bir
-    bellek onları taşıyor olabilir. Farklı disk denetleyicileri için
-    çeşitlemeler, dolayısıyla sırayla denemek gerçekten yapılacak bir şey:
+    dosyaları, ve başkasının hazırladığı bir imajla yazılmış bellek onları
+    taşıyor olabilir. Farklı disk denetleyicileri için çeşitlemeler, dolayısıyla
+    sırayla denemek gerçekten yapılacak bir şey:
 
     1. `boot` dosyasının adını `boot-default` yapın.
     2. `boot6` dosyasının adını `boot` yapın ve deneyin.

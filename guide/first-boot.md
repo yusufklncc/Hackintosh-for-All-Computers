@@ -49,12 +49,12 @@ are different. Look in the root of the EFI partition.
     [Building the stick on a Mac](mac-installer.md#6-make-the-efi-partition-bootable-on-a-legacy-bios),
     which is the same job done from macOS.
 
-=== "A ready image (Clover)"
+=== "A stick with Clover on it"
 
     `boot6`, `boot7`, `boot9` and the rest are **Clover's** third-stage files,
-    and a stick written from one of the [images](images.md) on this site may
-    carry them. They are variants for different disk controllers, so trying
-    them in turn is a real thing to do:
+    and a stick written from an image somebody else made may carry them. They
+    are variants for different disk controllers, so trying them in turn is a
+    real thing to do:
 
     1. Rename `boot` to `boot-default`.
     2. Rename `boot6` to `boot`, and try it.

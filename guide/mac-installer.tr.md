@@ -15,7 +15,7 @@ Bu uzun yol. Şu durumda tercih edin:
   [recovery](usb.md#recovery-ile--hepsini-program-yapar) bitiremiyor;
 - **ve** makine legacy BIOS, ya da aynı belleğin öyle bir makinede de
   çalışmasını istiyorsunuz;
-- **ve** başkasının hazırladığı [hazır imaj](images.md) yerine Apple'ın kendi
+- **ve** başkasının hazırladığı hazır imaj yerine Apple'ın kendi
   yükleyicisini tercih ediyorsunuz.
 
 !!! danger "Başlamadan önce `USB` ya da `EFI` adlı ne varsa çıkarın"
