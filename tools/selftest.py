@@ -2060,7 +2060,7 @@ def genuine_macs():
     if board:
         check('this Mac names its own board', board and ' ' not in board, board)
         check('and the table has something to say about it',
-              mactable.serves(board) or True, board)
+              isinstance(mactable.serves(board), (tuple, list, dict, str, type(None))), board)
 
 
 def the_processor_bounds_it_too():
@@ -3779,6 +3779,14 @@ def ask(step, total, question, options, detected=None, allow_skip=False, skip_la
     if 'Map the' in question or 'SMBus' in question: return 'no'
     return options[0][0]
 setup.ask = ask
+import os, community
+if os.environ.get('DRIVE_COMMUNITY'):
+    sys.stdin = type('S', (), {'isatty': staticmethod(lambda: True), 'readline': staticmethod(lambda: '')})()
+    community.apply = lambda efi, picks, **k: print('APPLIED', sorted(p['name'] for p in picks))
+    community.validate = lambda efi: 'clean'
+if os.environ.get('DRIVE_BREAK') == 'build':
+    import build
+    build.main = lambda cmd: 1
 sys.argv = ['setup.py'] + sys.argv[2:]
 try: rc = setup.main()
 except SystemExit as e: rc = e.code
@@ -3786,11 +3794,11 @@ print('\\nASKED ' + json.dumps(asked)); print('RC', rc)
 """
 
 
-def drive(report, out, answers=None, extra=()):
+def drive(report, out, answers=None, extra=(), **env):
     """(rc, what it printed, the questions) of one whole guided build."""
     r = subprocess.run([sys.executable, '-c', DRIVE, json.dumps(answers or {}), '--machine', str(report),
                         '--out', str(out), *extra], capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), timeout=240)
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1', **env), timeout=240)
     tail = [x for x in r.stdout.splitlines() if x.startswith(('ASKED ', 'RC '))]
     asked = json.loads(tail[0][6:]) if tail else []
     return (tail[1][3:] if len(tail) > 1 else 'crashed'), r.stdout + r.stderr, asked
@@ -4065,6 +4073,138 @@ def what_goes_into_an_efi():
             c = made(efi) if (efi / 'OC/config.plist').exists() else {'ACPI': {'Patch': [], 'Add': []}}
             renamed = any(bytes(p['Find']) == b'EC__' and p.get('Enabled') for p in c['ACPI']['Patch'])
             check(f'  and the whole build knows {plat} from the other', rc == '0' and renamed is want, (rc, renamed, said[-300:]))
+
+
+
+def what_the_builder_does_with_an_answer():
+    """Answers, flags and failures, followed to where they end up.
+
+    Breaking each of these passed every check there was: they looked for the
+    flag, the option or the sentence in the source."""
+    import contextlib
+    import io
+    import plistlib as pl
+    import build
+    import ocgen
+    import recovery
+    import setup as program
+    import stick
+    import offline
+
+    base = json.loads(Path('tools/fixtures/thinkpad-e570.json').read_text(encoding='utf-8'))
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+
+        def machine(name, **more):
+            p = tmp / f'{name}.json'
+            p.write_text(json.dumps(dict(base, **more)), encoding='utf-8')
+            return p
+
+        def made(name):
+            return pl.loads((tmp / name / 'EFI/OC/config.plist').read_bytes())
+        rtl = machine('rtl', pci_ids=['10ec:b852', '10ec:8168'], usb_ids=[])
+        for answer, want in (('no', False), ('yes', True)):
+            rc, said, asked = drive(rtl, tmp / answer / 'EFI', {'Which macOS': 'Tahoe', 'Add AirPort_RTW89': answer},
+                                    DRIVE_COMMUNITY='1')
+            check(f'a community driver that was answered {answer} is {"" if want else "not "}added',
+                  ('APPLIED' in said and 'AirPort_RTW89' in said.split('APPLIED')[-1]) is want and rc == '0', said[-300:])
+        check('  and the answer is asked for, with none ready', any('Add AirPort_RTW89' in q and d is None for q, _, d in asked), asked)
+        rc, said, asked = drive(rtl, tmp / 'old' / 'EFI', {'Which macOS': 'Ventura'}, DRIVE_COMMUNITY='1')
+        check('  and not where it says it is not for', not any('Add AirPort' in q for q, _, _ in asked) and 'not for this macOS' in said, said[-300:])
+
+        path = 'PciRoot(0x0)/Pci(0x1F,0x6)'
+        rc, said, _ = drive(machine('en0', en0={'builtin': False, 'path': path}), tmp / 'en0' / 'EFI', {'Which macOS': 'Ventura'})
+        props = made('en0')['DeviceProperties']['Add'].get(path, {})
+        check('en0 that is not built-in is made so in the EFI, and not only said to be', bytes(props.get('built-in', b'')) == b'\x01', props)
+        rc, said, _ = drive(machine('en0ok', en0={'builtin': True}), tmp / 'en0ok' / 'EFI', {'Which macOS': 'Ventura'})
+        check('  and one that is, is left', path not in made('en0ok')['DeviceProperties']['Add'])
+
+        desk = dict(laptop=False, gpu_devices=[], pci_ids=[], usb_ids=[], acpi_ids=[], hda_ids=[], peripherals=[],
+                    device_names={}, nvme=[], oem=None, oem_raw=None, ps2=False, generation='ryzen-threadripper')
+        got = {}
+        for cores in (6, 16):
+            rc, said, _ = drive(machine(f'amd{cores}', **dict(desk, cpu='AMD Ryzen 5 5600X 6-Core Processor', cores=cores)),
+                                tmp / f'amd{cores}' / 'EFI', {'Which macOS': 'Ventura'})
+            got[cores] = {bytes(p['Replace'])[1] for p in made(f'amd{cores}')['Kernel']['Patch'] if 'cpuid_cores_per_package' in p['Comment'] and p['Enabled']}
+        check('the core count a machine has is in the patches of its EFI', got == {6: {6}, 16: {16}}, got)
+
+        rc, said, _ = drive(machine('fails'), tmp / 'fails' / 'EFI', {'Which macOS': 'Ventura'}, DRIVE_BREAK='build')
+        check('a build that failed is not one that ended well', rc not in ('0', 'crashed') and 'Copy the' not in said, (rc, said[-200:]))
+
+        # a config ocvalidate does not take
+        was = ocgen.vendored_tool
+        no = tmp / 'refuses.sh'
+        no.write_text('#!/bin/sh\necho "OCS: Missing key X"\nexit 1\n')
+        no.chmod(0o755)
+        if os.name != 'nt':
+            for name, tool, want in (('refused', no, 1), ('taken', None, 0)):
+                said = io.StringIO()
+                ocgen.vendored_tool = lambda what, *_a: (tool if tool else was(what)) if what == 'ocvalidate' else was(what)
+                try:
+                    with contextlib.redirect_stdout(said):
+                        rc = build.main(['--platform', 'laptop', '--cpu', 'kaby-lake', '--out', str(tmp / name / 'EFI')])
+                finally:
+                    ocgen.vendored_tool = was
+                check(f'a config that is {name} by ocvalidate ends {"badly" if want else "well"}', rc == want, (rc, said.getvalue()[-200:]))
+
+        # what each flag hands on, and to what
+        seen = []
+        saved = (recovery.main, stick.main, offline.main, offline.listing, stick.holding, sys.argv)
+        try:
+            recovery.main = lambda argv=None: seen.append(('recovery', argv)) or 0
+            stick.main = lambda argv=None: seen.append(('stick', argv)) or 0
+            offline.main = lambda argv=None: seen.append(('offline', argv)) or 0
+            offline.listing = lambda *a: {'macos': [{'name': 'Tahoe'}], 'complaint': ''}
+            stick.holding = lambda volume, key: key == 'right'
+
+            def call(*argv):
+                seen.clear()
+                sys.argv = ['setup.py', *argv]
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    rc = program.main()
+                return rc, said.getvalue(), list(seen)
+            rc, _, ran = call('--recovery', 'sonoma', '--recovery-to', '/stick')
+            check('a recovery goes to the drive that was chosen', ran == [('recovery', ['--macos', 'sonoma', '--out', '/stick'])], ran)
+            rc, _, ran = call('--recovery', 'sonoma', '--recovery-to', '/stick', '--usb-key', 'right')
+            check('  and onto a stick, written over', ran and ran[0][1][-1] == '--again', ran)
+            rc, said, ran = call('--recovery', 'sonoma', '--recovery-to', '/stick', '--usb-key', 'wrong')
+            check('  and not onto another stick than that', rc and not ran, (rc, ran))
+            rc, _, ran = call('--usb-place', '/stick', '--usb-key', 'right', '--out', '/efi', '--recovery-from', '/rec')
+            check('an EFI and a recovery are both handed to what copies them', ran == [('stick', ['--place', '/stick', '--efi', '/efi', '--key', 'right', '--recovery', '/rec'])], ran)
+            rc, _, ran = call('--usb-prepare', 'disk4', '--usb-key', 'k', '--offline-layout')
+            check('a disk is erased by name and key, in the layout that was asked for', ran == [('stick', ['--prepare', 'disk4', '--yes', '--key', 'k', '--offline'])], ran)
+            rc, said, ran = call('--offline-list')
+            check('the list of whole installers is printed', json.loads(said)['macos'][0]['name'] == 'Tahoe', said)
+            args = ('--usb-offline', 'tahoe', '--usb-fat', '/f', '--usb-exfat', '/e', '--out', '/efi', '--usb-key')
+            rc, _, ran = call(*args, 'right')
+            check('a whole installer goes on the two volumes that were chosen',
+                  ran == [('offline', ['--macos', 'tahoe', '--fat', '/f', '--exfat', '/e', '--efi', '/efi'])], ran)
+            rc, _, ran = call(*args, 'wrong')
+            check('  and not on those of another stick', rc and not ran, (rc, ran))
+        finally:
+            recovery.main, stick.main, offline.main, offline.listing, stick.holding, sys.argv = saved
+
+        # a reason is where a front end looks for one, and another machine's answer is not this one's
+        (tmp / 'bad.json').write_text('{"not": "a report"}')
+        r = subprocess.run([sys.executable, 'tools/setup.py', '--describe', '--machine', str(tmp / 'bad.json')], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        check('why a report was refused is on stderr', r.returncode and 'is not a hardware report' in r.stderr and not r.stdout.strip(), (r.stdout, r.stderr))
+        r = subprocess.run([sys.executable, 'tools/setup.py', '--inventory', 'recovery', '--machine', str(tmp / 'bad.json')], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        doc = json.loads(r.stdout) if r.stdout.strip().startswith('{') else {}
+        check('  and what it can download is not answered from the computer this runs on',
+              doc.get('network') == 'unknown' and 'is not a hardware report' in doc.get('network_note', ''), r.stdout[:200])
+        probe, saved = detect.probe, sys.argv
+        try:
+            detect.probe = lambda: dict(base)        # the computer it runs on, a machine that bounds macOS
+            sys.argv = ['setup.py', '--inventory', 'recovery', '--machine', str(tmp / 'bad.json')]
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                program.main()
+        finally:
+            detect.probe, sys.argv = probe, saved
+        doc = json.loads(said.getvalue())
+        check('  nor which macOS it runs', doc['choices'] and all(c.get('fits') is None for c in doc['choices']),
+              [c.get('fits') for c in doc['choices']][:4])
 
 
 
@@ -6544,6 +6684,7 @@ if __name__ == '__main__':
                     what_a_person_changed,
                     what_comes_from_the_network,
                     what_goes_into_an_efi,
+                    what_the_builder_does_with_an_answer,
                     haswell_cursor_patch,
                     a_stick_that_needs_no_network,
                     unplugged_with_its_questions_answered,

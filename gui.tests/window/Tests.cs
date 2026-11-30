@@ -105,7 +105,7 @@ static class Tests
         Dispatcher.UIThread.Post(async () =>
         {
             foreach (var test in new Func<Task>[] { ADownload, ADownloadThatFails, AnotherStickMeanwhile, TheEfiThatWasBuilt,
-                Stopped, AReportThatIsNot, TheTablesBesideAReport, ReadingsOutOfOrder, AnotherMachine, AnEngineThatDies, WhatIsMarked })
+                Stopped, AReportThatIsNot, TheTablesBesideAReport, ReadingsOutOfOrder, AnotherMachine, AnEngineThatDies, WhatIsMarked, TheRealEngine })
                 try { await test(); }
                 catch (Exception e) { Check(test.Method.Name, false, e.ToString()); }
             over.Cancel();
@@ -323,6 +323,46 @@ static class Tests
         Check("  and so does an engine that cannot be started", await Until(() => Part<Button>(b, "Begin").IsEnabled && Transcript(b).Contains("could not be started")),
               Transcript(b));
         Builder.StandIn = was;
+    }
+
+    // the two halves together: what the engine writes, in what the pane draws. A
+    // field renamed on one side is a column that is empty, and nothing else said so
+    static async Task TheRealEngine()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "tools", "setup.py"))) root = root.Parent;
+        if (root is null) { Check("the engine's source is here to be asked", false); return; }
+        var was = Builder.StandIn;
+        Builder.StandIn = new Located(was!.Program, new[] { Path.Combine(root.FullName, "tools", "setup.py") }, "the source");
+        try
+        {
+            var report = Path.Combine(root.FullName, "tools", "fixtures", "thinkpad-e570.json");
+            var (m, why) = await Builder.Describe(Builder.StandIn, report);
+            Check("the engine's description is read whole", m is not null && m.Rows.Count > 6 && m.Profile.Generation == "kaby-lake", why);
+            if (m is null) return;
+            Check("  every row has its part, its device and its verdict", m.Rows.All(r => r.Part.Length > 0 && r.What.Length > 0 && r.Verdict.Length > 0));
+            Check("  and some have their kext and their id", m.Rows.Any(r => r.Kexts.Count > 0 && r.Kexts[0].Bundle.Length > 0) && m.Rows.Any(r => r.Ids.Count > 0));
+            Check("  and the macOS range its parts set", m.Macos.Parts.Count > 0 && m.Macos.From is not null);
+            Check("what is supported is drawn as that, and what is not, as that",
+                  new RowView(new Row { Verdict = "supported" }) is { IsOk: true, IsBad: false }
+                  && new RowView(new Row { Verdict = "not supported" }) is { IsOk: false, IsBad: true }
+                  && new RowView(new Row { Verdict = "unknown" }) is { IsOk: false, IsBad: false }
+                  && new RowView(new Row { Verdict = "third-party driver" }) is { IsOk: false, IsBad: false });
+            Shell.Program.MachineFile = report;
+            var (r, why2) = await Inventory.Recoveries(Builder.StandIn);
+            Check("what can be downloaded is read, with what the machine runs and whether it connects",
+                  r is { Choices.Count: > 3 } && r.Network == "ready" && r.NetworkNote.Length > 0 && r.Choices.Any(c => c.Past) && r.Choices.Any(c => !c.Past), why2);
+            var (k, why3) = await Inventory.Kexts(Builder.StandIn);
+            Check("the kexts are read, with what they claim", k is { Kexts.Count: > 30 } && k.Kexts.Any(x => x.Devices > 0), why3);
+            var (c2, why4) = await Inventory.Community(Builder.StandIn);
+            Check("the community projects are read, warnings and all", c2 is { Projects.Count: > 20 } && c2.Projects.Any(x => x.Warning.Length > 0)
+                  && c2.Projects.Any(x => x.Recipe) && c2.Projects.Any(x => x.Stage == "recommended"), why4);
+            var (d, why5) = await Inventory.Devices(Builder.StandIn);
+            Check("the devices are read", d is { Devices.Count: > 500 }, why5);
+            var (f, why6) = await Inventory.Facts(Builder.StandIn);
+            Check("where every answer is from is read", f is { Sources.Count: > 10, Tools.Count: > 4 } && f.Configs > 100, why6);
+        }
+        finally { Builder.StandIn = was; }
     }
 
     static async Task WhatIsMarked()
