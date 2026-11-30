@@ -23,9 +23,11 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import netget
 import ocgen
 
-CACHE = Path(os.environ.get('ITLWM_CACHE', '.itlwm-cache'))
+# not a folder of the program's own: see netget.cache
+CACHE = Path(os.environ['ITLWM_CACHE']) if os.environ.get('ITLWM_CACHE') else None
 VENDORED = Path('EFI/OC/Kexts/AirportItlwm.kext')
 
 
@@ -62,8 +64,7 @@ def url(s, asset):
 
 def _get(address):
     req = urllib.request.Request(address, headers={'User-Agent': 'hackintosh-itlwm'})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return r.read()
+    return netget.read(req)
 
 
 def _unpack(blob, into):
@@ -106,7 +107,7 @@ def resolve(darwin, minor=None, allow_download=True, get=_get):
     want = next((v.get('sha256') for v in s['variant'] if v['asset'] == asset), None)
     if not want:
         return None, f'{asset} has no SHA-256 recorded, so it is not downloaded'
-    dest = CACHE / f'{s["release"]}-{asset}'
+    dest = (CACHE or netget.cache('itlwm')) / f'{s["release"]}-{asset}'
     cached, note = dest / 'AirportItlwm.kext', dest / 'sha256'
     if cached.exists() and note.exists() and note.read_text(encoding='utf-8').strip() == want:
         return cached, f'{asset}, from cache'

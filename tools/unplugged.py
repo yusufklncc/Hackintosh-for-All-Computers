@@ -22,6 +22,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import netget  # noqa: E402
 import ocgen  # noqa: E402
 
 TABLE = Path('data/unplugged.toml')
@@ -39,8 +40,7 @@ def url(p=None):
 
 def _get(address):
     req = urllib.request.Request(address, headers={'User-Agent': 'hackintosh-unplugged'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    return netget.read(req, timeout=60)
 
 
 def fetch(into, get=_get):

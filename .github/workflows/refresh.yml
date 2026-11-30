@@ -14,9 +14,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
+
+# with pipefail: the weekly question to Apple was piped into tee, and passed
+# whatever Apple answered
+defaults:
+  run:
+    shell: bash
 
 jobs:
   # The Recovery tab depends on somebody else's server still behaving. Apple
@@ -47,6 +51,9 @@ jobs:
 
   refresh:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
 
@@ -126,6 +133,9 @@ jobs:
   # data/community.toml is a decision, made by adding it there.
   discover:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v5
       - name: What is new, and not recorded

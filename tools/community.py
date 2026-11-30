@@ -34,6 +34,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import netget  # noqa: E402
 import ocgen  # noqa: E402
 import swapin  # noqa: E402
 import threeway  # noqa: E402
@@ -266,8 +267,7 @@ def _get(url, accept=None):
     if token and 'api.github.com' in url:
         headers['Authorization'] = f'Bearer {token}'
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return r.read()
+    return netget.read(req)
 
 
 def kext_ids(blob):
@@ -580,7 +580,8 @@ def rewritten(text, rows):
 # any kext it says to fetch from elsewhere are downloaded at the moment they
 # are picked, from the address recorded, and refused unless the hash matches.
 
-CACHE = Path(os.environ.get('COMMUNITY_CACHE', '.community-cache'))
+# not a folder of the program's own: see netget.cache
+CACHE = os.environ.get('COMMUNITY_CACHE')
 BOOT_GUID = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
 
 
@@ -630,7 +631,7 @@ def _unzip_kexts(blob, into):
 
 def fetch(p, cache=None, get=_get):
     """({bundle name: local path}, complaint) for everything a recipe adds."""
-    cache = Path(cache or CACHE) / re.sub(r'[^\w.-]', '_', p['name'])
+    cache = Path(cache or CACHE or netget.cache('community')) / re.sub(r'[^\w.-]', '_', p['name'])
     url = f"https://github.com/{p['repo']}/releases/download/{p['release']}/{p['asset']}"
     sources = [(url, p['sha256'], 'release')]
     sources += [(e['url'], e['sha256'], e['name']) for e in p['recipe'].get('extra', [])]
@@ -648,6 +649,9 @@ def fetch(p, cache=None, get=_get):
             found.update(_unzip_kexts(blob, cache / str(i)))
         except (zipfile.BadZipFile, ValueError) as exc:
             return {}, f'{p["name"]}: {what} is not a zip this can read ({exc})'
+        except OSError as exc:
+            return {}, (f'{p["name"]}: {what} could not be unpacked ({exc}); '
+                        'nothing was added')
     tops = {a.split('/')[0] for a in p['recipe']['add']}
     missing = sorted(tops - set(found))
     if missing:

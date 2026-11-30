@@ -35,6 +35,8 @@ gui/dist/
 # 916 MB BaseSystem.dmg into a commit.
 gui/bin/
 gui/obj/
+gui.tests/bin/
+gui.tests/obj/
 gui/dist-app/
 _site/
 .community-cache/

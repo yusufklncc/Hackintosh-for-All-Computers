@@ -3568,6 +3568,192 @@ def what_a_person_changed():
 
 
 
+def what_comes_from_the_network():
+    """Who is believed, what a cut connection does, and where a download is kept.
+
+    v1.0.8's Mac package could download nothing and read Apple's catalog from
+    whoever answered, and every check passed: none ran without the certificates
+    of the Python on the machine that built it."""
+    import http.server
+    import threading
+    import types
+    import urllib.error
+    import urllib.request
+    import acpi
+    import community
+    import fullinstaller
+    import itlwm
+    import netget
+    import unplugged
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        roots = tmp / 'cert.pem'
+        roots.write_text('x')
+        (tmp / 'empty').mkdir()
+        nothing = types.SimpleNamespace(cafile=None, capath=None)
+        folder = types.SimpleNamespace(cafile=None, capath=str(tmp / 'empty'))
+        there = types.SimpleNamespace(cafile='/x', capath=None)
+        was = netget.sys
+        try:
+            netget.sys = types.SimpleNamespace(platform='darwin')
+            for what, have, env, want in (
+                    ('none are where this Python looks', nothing, {}, str(roots)),
+                    ('the folder it looks in is empty', folder, {}, str(roots)),
+                    ('they are', there, {}, None),
+                    ('somebody has said where', nothing, {'SSL_CERT_FILE': '/mine'}, '/mine')):
+                netget.ensure_roots(env, have, (str(tmp / 'no'), str(roots)))
+                check(f'the system\'s certificates are used when {what}' if want == str(roots) else
+                      f'  and are left alone when {what}', env.get('SSL_CERT_FILE') == want, env)
+        finally:
+            netget.sys = was
+    # for real: a Python that has none where it looks, which is the packaged one
+    if sys.platform != 'win32' and any(os.path.isfile(c) for c in netget.ROOTS):
+        code = ('import ssl, types, sys; sys.path.insert(0, "tools")\n'
+                'P = ssl.get_default_verify_paths()\n'
+                'ssl.get_default_verify_paths = lambda: types.SimpleNamespace(cafile=None, capath=None, '
+                'openssl_cafile="/nowhere/cert.pem", openssl_capath="/nowhere")\n'
+                'import netget, fullinstaller, tempfile, pathlib\n'
+                'c = netget.context(); print(c.verify_mode == ssl.CERT_REQUIRED, c.check_hostname, '
+                'c.cert_store_stats()["x509_ca"] > 20)\n'
+                'm = fullinstaller.load(fullinstaller.prepare(pathlib.Path(tempfile.mkdtemp()) / "g"))\n'
+                'd = sys.modules["Scripts.downloader"].Downloader()\n'
+                'print(d.ssl_context.verify_mode == ssl.CERT_REQUIRED, d.ssl_context.check_hostname)\n'
+                'import acpi\n'
+                'm = acpi.load(acpi.prepare(pathlib.Path(tempfile.mkdtemp()) / "s"))\n'
+                'd = sys.modules["Scripts.downloader"].Downloader()\n'
+                'print(d.ssl_context.verify_mode == ssl.CERT_REQUIRED)\n')
+        env = {k: v for k, v in os.environ.items() if not k.startswith('SSL_CERT')}
+        r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=env)
+        got = r.stdout.split()
+        check('a Python with no certificates of its own finds the system\'s, and checks with them',
+              got[:3] == ['True'] * 3, r.stdout + r.stderr[-300:])
+        check('  and gibMacOS does not turn checking off there', got[3:5] == ['True'] * 2, r.stdout + r.stderr[-300:])
+        check('  nor SSDTTime', got[5:6] == ['True'], r.stdout + r.stderr[-300:])
+    for name in ('itlwm', 'community', 'unplugged', 'fullinstaller', 'recovery', 'acpi'):
+        src = Path(f'tools/{name}.py').read_text(encoding='utf-8')
+        check(f'{name} opens no connection of its own', 'urlopen(' not in src
+              or name == 'community' and src.count('urlopen(') == 2, src.count('urlopen('))
+
+    # a server that hangs up in the middle
+    class Cut(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def do_GET(self):
+            self.send_response(200)
+            if 'chunked' in self.path:
+                self.send_header('Transfer-Encoding', 'chunked')
+                self.end_headers()
+                self.wfile.write(b'64\r\nhalf')
+            else:
+                self.send_header('Content-Length', '1000')
+                self.end_headers()
+                self.wfile.write(b'x' * 100)
+            self.close_connection = True
+
+        def log_message(self, *_a):
+            pass
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Cut)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_port}'
+    plain = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+    try:
+        for path in ('/length', '/chunked'):
+            try:
+                body = netget.read(urllib.request.Request(base + path), opener=lambda r: plain(r, timeout=20))
+                said = f'{len(body)} bytes, taken as whole'
+            except urllib.error.URLError as exc:
+                said = exc
+            except Exception as exc:                # noqa: BLE001
+                said = f'{type(exc).__name__}, which nothing catches'
+            check(f'a connection cut in the middle ({path[1:]}) is a download that failed',
+                  isinstance(said, urllib.error.URLError) and 'cut' in str(said), said)
+        real = netget.read
+        netget.read = lambda r, **_k: real(urllib.request.Request(base + '/length'), opener=lambda q: plain(q, timeout=20))
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                _, why = unplugged.fetch(tmp)
+                check('  in UnPlugged', why and 'could not be downloaded' in why, why)
+                p = next(q for q in community.projects() if q['name'] == 'AppleIGC')
+                _, why = community.fetch(p, cache=tmp)
+                check('  in a community driver', why and 'could not be downloaded' in why, why)
+                was, itlwm.CACHE = itlwm.CACHE, Path(tmp)
+                try:
+                    _, why = itlwm.resolve(22)
+                finally:
+                    itlwm.CACHE = was
+                check('  in Intel Wi-Fi, which the build goes on without', 'could not be downloaded' in why, why)
+        finally:
+            netget.read = real
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    # where it is kept
+    with tempfile.TemporaryDirectory() as tmp:
+        here = Path(tmp)
+        for platform, env, want in (
+                ('darwin', {'HOME': tmp}, 'Library/Caches/Hackintosh EFI Builder/x'),
+                ('linux', {'HOME': tmp}, '.cache/hackintosh-efi-builder/x'),
+                ('linux', {'HOME': tmp, 'XDG_CACHE_HOME': tmp + '/xdg'}, 'xdg/hackintosh-efi-builder/x'),
+                ('win32', {'USERPROFILE': tmp, 'LOCALAPPDATA': tmp + '/local'}, 'local/Hackintosh EFI Builder/cache/x')):
+            got = netget.cache('x', env, platform)
+            check(f'a download is kept in the person\'s own folder on {platform}', got == here / want and got.is_dir(), got)
+        (here / 'file').write_text('')
+        got = netget.cache('x', {'HOME': str(here / 'file')}, 'linux')
+        check('  and in a temporary one when that cannot be written', str(here) not in str(got), got)
+    # the program's own folder, read-only, as an AppImage's is
+    if os.name != 'nt' and hasattr(os, 'geteuid') and os.geteuid() != 0:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle, home = Path(tmp) / 'bundle', Path(tmp) / 'home'
+            bundle.mkdir()
+            home.mkdir()
+            for d in ('data', 'tools', 'EFI'):
+                (bundle / d).symlink_to(Path(d).resolve())
+            bundle.chmod(0o555)
+            code = ('import sys, hashlib, io, zipfile, plistlib; sys.path.insert(0, "tools")\n'
+                    'import community, itlwm\n'
+                    'b = io.BytesIO(); z = zipfile.ZipFile(b, "w")\n'
+                    'z.writestr("AppleIGC.kext/Contents/Info.plist", plistlib.dumps({})); '
+                    'z.writestr("AirportItlwm.kext/Contents/MacOS/AirportItlwm", "x"); z.close()\n'
+                    'p = next(q for q in community.projects() if q["name"] == "AppleIGC")\n'
+                    'h = hashlib.sha256(b.getvalue()).hexdigest()\n'
+                    'print(community.fetch(dict(p, sha256=h), get=lambda u, a=None: b.getvalue())[1])\n'
+                    's = itlwm.variant_set()\n'
+                    'for v in s["variant"]: v["sha256"] = h\n'
+                    'itlwm.variant_set = lambda: s\n'
+                    'print(itlwm.resolve(22, get=lambda u: b.getvalue())[1])\n')
+            env = {k: v for k, v in os.environ.items() if k not in ('COMMUNITY_CACHE', 'ITLWM_CACHE', 'XDG_CACHE_HOME')}
+            r = subprocess.run([sys.executable, '-c', code], cwd=bundle, capture_output=True, text=True,
+                               env=dict(env, HOME=str(home), PYTHONDONTWRITEBYTECODE='1'))
+            bundle.chmod(0o755)
+            said = r.stdout.splitlines()
+            check('a community driver is downloaded where the program\'s own folder cannot be written',
+                  said[:1] == ['None'], r.stdout + r.stderr[-300:])
+            check('  and Intel Wi-Fi', len(said) > 1 and 'downloaded' in said[1], r.stdout + r.stderr[-300:])
+            check('  and nothing is left in it', sorted(p.name for p in bundle.iterdir()) == ['EFI', 'data', 'tools'])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        row = {'prod': {'packages': [{'URL': 'https://x/InstallAssistant.pkg', 'Size': 10}]}}
+        why = fullinstaller.check(row, tmp, say=lambda *_: None)
+        check('an installer that is not there has not been checked', why and 'not there' in why, why)
+
+    # switches and paths in the packaged program
+    with tempfile.TemporaryDirectory() as tmp:
+        for argv in (['--recovery-newest'], ['--make-installer', '/nope.app', '--installer-script'],
+                     ['--offline-list'], ['--usb-list']):
+            code = ('import sys; sys.path.insert(0, "tools"); sys._MEIPASS = %r\n'
+                    'import recovery, offline, stick, installer\n'
+                    'recovery.newest = lambda *a, **k: ({}, ""); recovery.main = offline.listing = stick.document = lambda *a, **k: {}\n'
+                    'installer.main = lambda argv: print("ran", argv) or 0\n'
+                    'import setup; sys.argv = ["engine"] + %r; print("ended", setup.main())' % (str(Path('.').resolve()), argv))
+            r = subprocess.run([sys.executable, '-c', code], cwd=tmp, capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, PYTHONPATH=str(Path('tools').resolve())))
+            check(f'the packaged program takes {" ".join(a for a in argv if a.startswith("--"))}',
+                  'Traceback' not in r.stderr and 'ended' in r.stdout, (r.stdout + r.stderr)[-300:])
+
+
+
 def haswell_cursor_patch():
     """Dortania's Haswell laptop page adds a 9 MB cursor "because of some glitches".
 
@@ -4642,18 +4828,13 @@ def the_window_updates_itself():
     check('and CI proves each package knows the commit it was built from',
           '--build-info' in gui and 'commit ${{ github.sha }}' in gui)
 
-    up = Path('gui/Engine/Updater.cs').read_text(encoding='utf-8')
-    check('a different commit alone is not newer: a later build is never offered an older one',
-          'released > built.Value' in up)
-    check('nothing is installed unless its hash is the one listed',
-          'SHA256.HashDataAsync' in up and 'nothing was changed' in up)
-    check('only the two programs are replaced, never what a person made beside them',
-          'Remove-Item "$target\\EFIBuilderEngine"' in up and '/MIR' not in up
-          and 'rm -rf "{target}/EFIBuilderEngine"' in up)
-    check('a bundle is unpacked with ditto, which keeps its links and signature',
-          '"ditto", new[] { "-x", "-k"' in up)
-    check('somewhere it cannot write, it sends the person to the release page instead',
-          'Writable(target)' in up)
+    # what it does is done, in gui.tests: these five were words looked for in
+    # its source, and taking the hash comparison out left all of them passing
+    tests = Path('gui.tests/Tests.cs').read_text(encoding='utf-8')
+    project = Path('gui.tests/Updater.csproj').read_text(encoding='utf-8')
+    check('the updater itself is compiled and run on every system it swaps itself on',
+          'dotnet run --project gui.tests/Updater.csproj' in gui
+          and '../gui/Engine/Updater.cs' in project and 'return _failed == 0 ? 0 : 1' in tests)
     win = Path('gui/Views/MainWindow.axaml.cs').read_text(encoding='utf-8')
     check('the check at start can be switched off, and a screenshot pass never makes it',
           'Updater.Settings.CheckAtStart' in win and 'Program.RenderTo is null' in win)
@@ -6047,6 +6228,7 @@ if __name__ == '__main__':
                     en0_and_iservices,
                     what_it_may_destroy,
                     what_a_person_changed,
+                    what_comes_from_the_network,
                     haswell_cursor_patch,
                     a_stick_that_needs_no_network,
                     unplugged_with_its_questions_answered,

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The updater as it is, compiled here and run: the swap scripts are written
+       and executed against folders, on whichever system this is built on. It is
+       the one part of the window that can leave somebody without the program. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AssemblyName>UpdaterTests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Tests.cs" />
+    <Compile Include="../gui/Engine/Updater.cs" />
+    <Compile Include="../gui/Engine/Places.cs" />
+  </ItemGroup>
+</Project>

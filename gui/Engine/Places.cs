@@ -25,6 +25,26 @@ public static class Places
         }
     }
 
+    static bool? _beside;
+
+    /// <summary>Whether something can be written next to the program.</summary>
+    static bool Beside
+    {
+        get
+        {
+            if (_beside is { } known) return known;
+            try
+            {
+                var probe = Path.Combine(AppContext.BaseDirectory, $".probe-{Environment.ProcessId}");
+                File.WriteAllText(probe, "");
+                File.Delete(probe);
+                _beside = true;
+            }
+            catch (Exception) { _beside = false; }
+            return _beside.Value;
+        }
+    }
+
     /// <summary>The folder an EFI, a report or a recovery goes in by default.</summary>
     public static string Work
     {
@@ -34,7 +54,8 @@ public static class Places
             if (Program.ShotsTo is not null)
                 return Path.Combine(OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp",
                                     "Hackintosh EFI Builder");
-            if (Bundle is null) return AppContext.BaseDirectory;
+            // an AppImage's folder is read-only, and so is one in Program Files
+            if (Bundle is null && Beside) return AppContext.BaseDirectory;
             var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var folder = Path.Combine(documents, "Hackintosh EFI Builder");
             try { Directory.CreateDirectory(folder); }

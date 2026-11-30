@@ -64,6 +64,12 @@ public partial class AboutView : UserControl
     {
         InitializeComponent();
         BuildLine.Text = Updater.Describe();
+        if (Updater.Failed() is { } failed)
+        {
+            UpdateSaid.Text = $"The last update was not installed: {failed} This is the program as it was. "
+                            + "The release page has the new package.";
+            UpdateFailed = true;
+        }
         CheckAtStart.IsChecked = Updater.Settings.CheckAtStart;
         CheckAtStart.IsCheckedChanged += (_, _) =>
             Updater.Settings = new UpdateSettings { CheckAtStart = CheckAtStart.IsChecked == true };
@@ -78,6 +84,10 @@ public partial class AboutView : UserControl
     }
 
     UpdateInfo? _newer;
+
+    /// <summary>The last swap put the old program back, and the sidebar should say
+    /// there is something to read here.</summary>
+    public bool UpdateFailed { get; private set; }
 
     /// <summary>Raised after every check, true when a newer build is out, so
     /// the sidebar shows what the last check said and nothing older.</summary>
@@ -100,6 +110,13 @@ public partial class AboutView : UserControl
     async Task Install()
     {
         if (_newer is null) return;
+        if (Builder.Busy)
+        {
+            // the swap closes this window, and what it started with it: a stick
+            // half erased, an EFI half written
+            UpdateSaid.Text = "Something is being built, downloaded or written. Let it finish, then install this.";
+            return;
+        }
         InstallUpdate.IsEnabled = CheckNow.IsEnabled = false;
         UpdateBar.IsVisible = true;
         UpdateBusy.Say($"Downloading {_newer.Tag}…");
@@ -118,6 +135,11 @@ public partial class AboutView : UserControl
             return;
         }
         UpdateSaid.Text = "Checked against the release. The program closes, swaps itself and opens again.";
+        if (Builder.Busy)
+        {
+            UpdateSaid.Text = "Something was started while this downloaded. Let it finish, then install this.";
+            return;
+        }
         if (!Updater.Launch(script))
         {
             UpdateSaid.Text = "The swap could not be started. The release page has the new package.";

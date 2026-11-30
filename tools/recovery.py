@@ -29,6 +29,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import netget  # noqa: F401  points OpenSSL at the system's certificates
 import ocgen
 import ui
 

@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# with pipefail: a check piped into tee otherwise passes whatever it found
+defaults:
+  run:
+    shell: bash
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -73,7 +78,10 @@ jobs:
           python3 tools/setup.py $NONE --answers 2,10,3,9 --out /tmp/intime/EFI \
             | tee /tmp/intime.log
           grep -q 'served up to Ventura' /tmp/intime.log
-          ! grep -qi 'is past that' /tmp/intime.log
+          # not `! grep`: bash does not stop at a command that has ! in front of it
+          if grep -qi 'is past that' /tmp/intime.log; then
+            echo 'a macOS the machine runs was called past it'; exit 1
+          fi
           python3 tools/build.py --name 'Desktop/Intel/016 - Desktop - Raptor Lake' --out /tmp/named/EFI
           # a whole real machine, which is the only fixture the fast path and
           # the framebuffer menu can both be exercised from

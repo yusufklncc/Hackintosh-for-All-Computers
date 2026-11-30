@@ -75,6 +75,13 @@ public sealed class Session
     /// <summary>Read events until the engine stops. Raises on the calling thread's context.</summary>
     public async Task Read()
     {
+        Builder.Begin();
+        try { await ReadAll(); }
+        finally { Builder.End(); }
+    }
+
+    async Task ReadAll()
+    {
         string? built = null;
         while (await _process.StandardOutput.ReadLineAsync() is { } line)
         {

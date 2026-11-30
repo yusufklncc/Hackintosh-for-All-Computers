@@ -33,6 +33,9 @@
        The commit itself goes in InformationalVersion as SourceRevisionId. -->
   <ItemGroup>
     <AssemblyMetadata Include="BuildTime" Value="$([System.DateTime]::UtcNow.ToString('o'))" />
+    <!-- and when its commit was made, which is what orders two builds: the
+         workflow passes it, and a build by hand without it goes by the time -->
+    <AssemblyMetadata Include="CommitTime" Value="$(CommitTime)" Condition="'$(CommitTime)' != ''" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/Fonts/*.ttf" />

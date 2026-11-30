@@ -9,6 +9,19 @@ on:
         description: Tag to publish under
         required: true
 
+# one at a time, in order: two runs for one tag would leave the files of one
+# beside the hashes of the other
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   windows-exe:
     uses: ./.github/workflows/windows-exe.yml
@@ -29,6 +42,9 @@ jobs:
         run: |
           python3 tools/kexts.py check
           python3 tools/verify.py --comments
+          # a tag does not wait for the checks of the commit it is on
+          chmod +x vendor/opencore/*/Utilities/*/*.linux
+          python3 tools/selftest.py
 
       - name: Build every published config
         run: |
@@ -66,6 +82,11 @@ jobs:
           mv packages/*.zip packages/*.AppImage dist/ 2>/dev/null || true
           chmod +x dist/*.AppImage 2>/dev/null || true
           ls -la dist
+          # all of them, or none: a release with one missing told the others'
+          # owners there was nothing for their system
+          for f in osx-arm64.zip osx-x64.zip win-x64.zip linux-x64.zip linux-x64.AppImage console-win-x64.zip; do
+            test -s "dist/HackintoshEFIBuilder-$f" || { echo "::error::HackintoshEFIBuilder-$f was not built"; exit 1; }
+          done
 
       # What changed, from docs/releases/<tag>.md, and a short list of the
       # files. The page used to be a how-to repeated on every release, which
@@ -85,6 +106,7 @@ jobs:
           python3 tools/updateinfo.py
           --tag "${{ github.event.inputs.tag || github.ref_name }}"
           --commit "${{ github.sha }}" --dist dist
+          --committed "$(git log -1 --format=%cI)"
           --notes "docs/releases/${{ github.event.inputs.tag || github.ref_name }}.md"
 
       - name: Publish

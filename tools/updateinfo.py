@@ -32,13 +32,16 @@ def summary(notes, limit=8):
     return out
 
 
-def build(tag, commit, dist, notes, now=None):
+def build(tag, commit, dist, notes, now=None, committed=''):
     files = sorted(p for p in Path(dist).iterdir()
                    if p.is_file() and p.name != 'update.json')
     return {
         'tag': tag,
         'commit': commit,
         'built': (now or datetime.datetime.now(datetime.timezone.utc)).isoformat(),
+        # when the commit was made, where 'built' is when it was packed: an old
+        # commit packed again today is not a newer one
+        'committed': committed,
         'summary': summary(notes) if notes and Path(notes).exists() else [],
         'assets': [{'name': p.name, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest(),
                     'size': p.stat().st_size} for p in files],
@@ -52,8 +55,9 @@ def main(argv=None):
     ap.add_argument('--commit', required=True)
     ap.add_argument('--dist', required=True)
     ap.add_argument('--notes')
+    ap.add_argument('--committed', default='', help='when the commit was made, ISO 8601')
     a = ap.parse_args(argv)
-    doc = build(a.tag, a.commit, a.dist, a.notes)
+    doc = build(a.tag, a.commit, a.dist, a.notes, committed=a.committed)
     (Path(a.dist) / 'update.json').write_text(json.dumps(doc, indent=1), encoding='utf-8')
     print(f"  update.json: {a.tag} {a.commit[:7]}, {len(doc['assets'])} files")
     return 0

@@ -21,7 +21,8 @@ public partial class MainWindow : Window
         };
         _ = Standing();
         UpdateNote.Click += async (_, _) => { ToAbout.IsChecked = true; await Swap(); };
-        AboutPane.UpdateFound += found => UpdateNote.IsVisible = found;
+        AboutPane.UpdateFound += found => UpdateNote.IsVisible = found || AboutPane.UpdateFailed;
+        UpdateNote.IsVisible = AboutPane.UpdateFailed;
         // the way through: each pane hands on to the next, and the sidebar
         // ticks what has been done
         MachineInfo.BuildRequested += async () => { ToBuilder.IsChecked = true; await Swap(); };

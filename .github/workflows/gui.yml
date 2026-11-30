@@ -15,7 +15,7 @@ on:
   push:
     branches: [main, 'beta/**']
     paths: ['gui/**', 'tools/**', 'data/**', 'vendor/**',
-            '.github/workflows/gui.yml']
+            'gui.tests/**', '.github/workflows/gui.yml']
   pull_request:
     paths: ['gui/**', 'tools/**', 'data/**', 'vendor/**']
 
@@ -195,7 +195,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install pyinstaller
+      # these two go into what people run, so which ones is written down
+      - run: pip install pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.10
+
+      # what can leave somebody without the program, run on every system it
+      # swaps itself on: the updater is compiled as it is and its scripts are run
+      - name: The updater puts back what it could not replace
+        run: dotnet run --project gui.tests/Updater.csproj -c Release
 
       - name: X server for the Linux run
         if: runner.os == 'Linux'
@@ -208,6 +214,10 @@ jobs:
       - name: The engine
         run: pyinstaller --clean --noconfirm --distpath package tools/pyinstaller.spec
 
+      - name: When this commit was made
+        shell: bash
+        run: echo "COMMIT_TIME=$(git log -1 --format=%cI)" >> "$GITHUB_ENV"
+
       - name: The window, beside it
         run: >
           dotnet publish gui/Shell.csproj -c Release -o package
@@ -215,6 +225,7 @@ jobs:
           -p:PublishTrimmed=true -p:PublishSingleFile=true
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none -p:DebugSymbols=false
+          -p:CommitTime=${{ env.COMMIT_TIME }}
 
       # Both halves, the architecture the package is named for. .NET will
       # cross-compile the window and PyInstaller will not cross-compile the
@@ -328,8 +339,9 @@ jobs:
         shell: bash
         run: |
           sudo apt-get install -y desktop-file-utils zsync
-          curl -sSL -o /tmp/appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fsSL -o /tmp/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  /tmp/appimagetool' | sha256sum -c -
           chmod +x /tmp/appimagetool
           sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
           python3 tools/appimage.py --from package --appdir /tmp/AppDir \
@@ -396,6 +408,58 @@ jobs:
             || { echo 'the bundle did not find the engine inside itself'; \
                  cat bundle.log; exit 1; }
           cd .. && rm -rf proof
+
+      # The package as somebody has it: out of its zip, on a machine without the
+      # Python it was built with, downloading something and checking it. v1.0.8's
+      # Mac package could download nothing, and every check here passed, because
+      # this runner has that Python and the certificates that come with it.
+      - name: It downloads, where nothing of this runner's is there to help
+        shell: bash
+        run: |
+          mkdir -p proof2 && cd proof2
+          root="$PWD"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -x -k "../out/HackintoshEFIBuilder-${{ matrix.rid }}.zip" .
+            engine="$root/Hackintosh EFI Builder.app/Contents/Resources/EFIBuilderEngine/EFIBuilderEngine"
+            for d in /Library/Frameworks/Python.framework/Versions/*/etc/openssl; do
+              [ -e "$d" ] && sudo mv "$d" "$d.away"
+            done
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            powershell -NoProfile -Command "Expand-Archive ../out/HackintoshEFIBuilder-${{ matrix.rid }}.zip ."
+            engine="$root/EFIBuilderEngine/EFIBuilderEngine.exe"
+          else
+            unzip -q "../out/HackintoshEFIBuilder-${{ matrix.rid }}.zip"
+            engine="$root/EFIBuilderEngine/EFIBuilderEngine"
+          fi
+          find . -type f | sort > before
+          run() {
+            if [ "$RUNNER_OS" = "Windows" ]; then "$engine" "$@"
+            else env -i HOME="$root/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$engine" "$@"; fi
+          }
+          mkdir -p home
+          cp ../tools/fixtures/no-hardware.json .
+          run --machine "$root/no-hardware.json" --ids 8086:2723 --answers 2,10,3,9,4,2 \
+              --out "$root/made/EFI" < /dev/null > wifi.log 2>&1 || { cat wifi.log; exit 1; }
+          grep -q 'downloaded, and the file that was recorded' wifi.log \
+            || { echo 'the package could not download Intel Wi-Fi'; cat wifi.log; exit 1; }
+          run --offline-list < /dev/null > list.json 2> list.err \
+            || { echo 'it could not read the list of installers'; cat list.json list.err; exit 1; }
+          grep -q '"complaint": ""' list.json \
+            || { echo 'the list of installers came with a complaint'; head -c 600 list.json; exit 1; }
+          run --recovery-newest < /dev/null > newest.log 2>&1 || true
+          if grep -q Traceback newest.log wifi.log list.err; then cat newest.log; exit 1; fi
+          # and it kept none of it in itself
+          find . -type f | grep -v -E '^\./(made|home)/|\.log$|^\./list\.|^\./no-hardware\.json$|^\./after$' | sort > after
+          grep -v '^\./before$' after | diff before - \
+            || { echo 'a download was kept in the program itself'; exit 1; }
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            codesign --verify --deep --strict "Hackintosh EFI Builder.app" \
+              || { echo 'using it broke its signature'; exit 1; }
+            for d in /Library/Frameworks/Python.framework/Versions/*/etc/openssl.away; do
+              [ -e "$d" ] && sudo mv "$d" "${d%.away}"
+            done
+          fi
+          cd .. && rm -rf proof2
 
       - name: What it weighs
         shell: bash

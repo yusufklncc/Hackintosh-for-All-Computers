@@ -231,6 +231,22 @@ public static class Builder
     public static async Task<(string complaint, int code)> Stream(
         Located engine, Action<string> line, TimeSpan bound, params string[] arguments)
     {
+        Begin();
+        try { return await Streamed(engine, line, bound, arguments); }
+        finally { End(); }
+    }
+
+    static int _running;
+
+    /// <summary>Whether something is being built, downloaded or written. What
+    /// closes this window asks first: the engine goes with it.</summary>
+    public static bool Busy => System.Threading.Volatile.Read(ref _running) > 0;
+    public static void Begin() => System.Threading.Interlocked.Increment(ref _running);
+    public static void End() => System.Threading.Interlocked.Decrement(ref _running);
+
+    static async Task<(string complaint, int code)> Streamed(
+        Located engine, Action<string> line, TimeSpan bound, params string[] arguments)
+    {
         var info = new ProcessStartInfo
         {
             FileName = engine.Program,

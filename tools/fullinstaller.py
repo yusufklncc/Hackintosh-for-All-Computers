@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sysenv  # noqa: F401,E402
+import netget  # noqa: E402
 import ocgen  # noqa: E402
 import recovery  # noqa: E402
 
@@ -69,6 +70,7 @@ def load(work):
         spec = importlib.util.spec_from_file_location('gibMacOS', Path(work) / 'gibMacOS.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        netget.verified(sys.modules['Scripts.downloader'])
     finally:
         sys.path.remove(str(work))
     return module
@@ -233,14 +235,22 @@ def fetch(g, row, into, every=2.0):
         return original(url, file_path, *args, **kwargs)
 
     g.d.stream_to_file = stream
+    # the tool sets no limit, so a connection that went quiet was waited on for ever
+    import socket
+    patience = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(120)
     try:
         with contextlib.redirect_stdout(progress), \
                 contextlib.redirect_stderr(progress):
             g.download_prod(row['prod'])
     except Exception as exc:  # the tool's own ProgramError, or the network's
-        return [], (str(exc).strip() or type(exc).__name__) + (
-            '. What was downloaded is kept: run it again and it resumes.')
+        why = str(exc).strip() or type(exc).__name__
+        if shutil.disk_usage(into).free < 64 * 1024 * 1024:
+            # the tool says only that a file failed
+            return [], f'{into} is full ({why}). Make room there and run it again: it resumes.'
+        return [], f'{why}. What was downloaded is kept: run it again and it resumes.'
     finally:
+        socket.setdefaulttimeout(patience)
         watch.stop.set()
         g.d.stream_to_file = original
         progress.close()
@@ -296,8 +306,7 @@ def chunks(data):
 def _get(url, headers=None):
     req = _request.Request(url, headers=dict({'User-Agent': 'hackintosh-fullinstaller'},
                                              **(headers or {})))
-    with _request.urlopen(req, timeout=120) as r:
-        return r.read()
+    return netget.read(req)
 
 
 def bad_chunks(path, listed, say=None, every=200):
@@ -329,7 +338,8 @@ def check(row, into, say=print, get=_get, repair=True):
         name = pkg['URL'].rsplit('/', 1)[-1]
         path = into / name
         if not path.exists():
-            continue
+            # every package of it, or it was not checked: an empty folder passed
+            return f'{name} is not there, so this is not the whole installer'
         if pkg.get('IntegrityDataURL'):
             try:
                 data = get(pkg['IntegrityDataURL'])
@@ -346,10 +356,14 @@ def check(row, into, say=print, get=_get, repair=True):
                     bad = [b for b in bad if b[2] >= 0]
                 say(f'{name}: {len(bad)} of {len(listed)} chunks do not match; '
                     f'downloading only those again')
-                with open(path, 'r+b') as f:
-                    for i, offset, size in bad:
-                        f.seek(offset)
-                        f.write(get(pkg['URL'], {'Range': f'bytes={offset}-{offset + size - 1}'}))
+                try:
+                    with open(path, 'r+b') as f:
+                        for i, offset, size in bad:
+                            f.seek(offset)
+                            f.write(get(pkg['URL'], {'Range': f'bytes={offset}-{offset + size - 1}'}))
+                except OSError as exc:
+                    return (f'{name}: what does not match could not be downloaded again '
+                            f'({exc}). What is there is kept: run it again and it carries on')
                 bad = bad_chunks(path, listed)
             if bad:
                 return (f'{name}: {len(bad)} of {len(listed)} chunks still do not match '
@@ -406,8 +420,9 @@ def main(argv=None):
     if complaint:
         print(f'  {complaint}')
         return 1
-    for f in files:
-        print(f'  {f}')
+    if not a.check:
+        for f in files:
+            print(f'  {f}')
     return 0
 
 

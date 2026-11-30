@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import netget
 import ocgen
 
 LOCK = Path('vendor/tools.lock')
@@ -193,6 +194,9 @@ def load(work):
     # that no instance does it, whoever makes one: quiet_screen silences the
     # one it is given, and a test that made its own opened a window per run
     module.reveal.Reveal.reveal = lambda *_args, **_kw: ('', '', 0)
+    # and it downloads a compiler when it finds none, which it must not do from
+    # whoever answers
+    netget.verified(sys.modules['Scripts.downloader'])
     return module
 
 
