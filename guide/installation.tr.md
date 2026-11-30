@@ -32,16 +32,29 @@ Dilinizi seçin.
 
 ![Show All Devices](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/show-all-devices.png)
 
-Soldan kurulum yapacağınız diski seçin ve **Erase**'e tıklayın.
+Bundan sonrası diskte ne olduğuna bağlı. **Bir şeye tıklamadan önce seçin**:
+aşağıdakilerden yalnızca ilki siler.
 
-![Silinecek diski seçmek](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/select-main-disk-name-erase.png)
+=== "Bütün disk macOS'un olacak"
 
-Diske bir ad verin, **Format** değerini APFS, **Scheme** değerini GUID Partition
-Map yapın. **Erase**'e tıklayın.
+    !!! danger "Bu, o diskteki her şeyi siler"
+        Windows, diğer sistemler, kurtarma bölümleri ve dosyalar: hepsi, geri
+        dönüşü olmadan. Diskte kalması gereken bir şey varsa diğer iki sekmeden
+        birini kullanın. Devam etmeden önce diskin adına ve boyutuna bakın.
 
-![Ad, biçim ve şema](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/name-format-scheme.png)
+    Soldan kurulum yapacağınız diski seçin — altındaki bir birimi değil, diskin
+    kendisini — ve **Erase**'e tıklayın.
+
+    ![Silinecek diski seçmek](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/select-main-disk-name-erase.png)
+
+    Diske bir ad verin, **Format** değerini APFS, **Scheme** değerini GUID
+    Partition Map yapın. **Erase**'e tıklayın.
+
+    ![Ad, biçim ve şema](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/name-format-scheme.png)
 
 === "Windows'un yanına kurmak"
+
+    **Diskte Erase'e tıklamayın**: Windows'u da siler.
 
     Önce HFS+ biçiminde bir bölüm oluşturun —
     [video anlatım](https://vk.com/video749455540_456239018).
@@ -51,15 +64,18 @@ Map yapın. **Erase**'e tıklayın.
 
 === "Mevcut bir macOS diskine birim eklemek"
 
+    Bu yolda hiçbir şey silinmez, yani tıklanacak bir **Erase** yoktur: Container
+    seçiliyken o düğme elinizdeki macOS'u siler.
+
     **Container**'ı seçin, sonra sağ üstteki **+** düğmesine basın.
 
     ![APFS birimi eklemek](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/add-apfs-volume.png)
 
-    Birime bir ad verin, Format değerini APFS yapın ve Erase'e tıklayın.
+    Birime bir ad verin, Format değerini APFS yapın ve **Add**'e tıklayın.
 
     ![Yeni birimi adlandırmak](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/name-new-volume.png)
 
-Silme bitince **Done**'a tıklayın.
+İşlem bitince **Done**'a tıklayın.
 
 ![Silme tamamlandı](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/erase-done.png)
 
@@ -75,7 +91,7 @@ Disk Utility'yi kapatın ve **Install macOS "Sonoma"** uygulamasını açın.
 ![Yükleyici ikinci adım](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-2.png)
 ![Yükleyici üçüncü adım](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-3.png)
 
-Sildiğiniz diski seçin ve **Continue**'ya tıklayın.
+Hazırladığınız diski ya da birimi seçin ve **Continue**'ya tıklayın.
 
 ![Hedef diski seçmek](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-select-disk.png)
 ![Yükleme başlarken](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-start.png)

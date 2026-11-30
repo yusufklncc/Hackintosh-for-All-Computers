@@ -32,16 +32,29 @@ Choose **Show All Devices** from the *View* button.
 
 ![Show All Devices](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/show-all-devices.png)
 
-Select the disk you are installing to from the left, and click **Erase**.
+What comes next depends on what is on the disk. **Choose before you click
+anything**: only the first of these erases.
 
-![Selecting the disk to erase](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/select-main-disk-name-erase.png)
+=== "macOS gets the whole disk"
 
-Give the disk a name, set **Format** to APFS and **Scheme** to GUID Partition
-Map. Click **Erase**.
+    !!! danger "This deletes everything on that disk"
+        Windows, other systems, recovery partitions and files: all of it, with no
+        undo. If anything on the disk is to stay, use one of the other two tabs.
+        Check the disk's name and size before you go on.
 
-![Name, format and scheme](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/name-format-scheme.png)
+    Select the disk you are installing to from the left - the disk itself, not
+    a volume under it - and click **Erase**.
+
+    ![Selecting the disk to erase](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/select-main-disk-name-erase.png)
+
+    Give the disk a name, set **Format** to APFS and **Scheme** to GUID Partition
+    Map. Click **Erase**.
+
+    ![Name, format and scheme](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/name-format-scheme.png)
 
 === "Installing alongside Windows"
+
+    **Do not click Erase on the disk**: that deletes Windows with it.
 
     Create a partition in HFS+ first — [video
     guide](https://vk.com/video749455540_456239018).
@@ -51,15 +64,18 @@ Map. Click **Erase**.
 
 === "Adding a volume to an existing macOS disk"
 
+    Nothing is erased on this route, so there is no **Erase** to click: with the
+    Container selected, that button deletes the macOS you have.
+
     Select the **Container**, then click the **+** button top right.
 
     ![Adding an APFS volume](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/add-apfs-volume.png)
 
-    Give the volume a name, set Format to APFS, and click Erase.
+    Give the volume a name, set Format to APFS, and click **Add**.
 
     ![Naming the new volume](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/name-new-volume.png)
 
-When the erase finishes, click **Done**.
+When it finishes, click **Done**.
 
 ![Erase complete](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/erase-done.png)
 
@@ -75,7 +91,7 @@ Click **Continue**, then **Agree**, then **Agree**.
 ![Installer step two](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-2.png)
 ![Installer step three](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-3.png)
 
-Select the disk you erased, and click **Continue**.
+Select the disk or volume you prepared, and click **Continue**.
 
 ![Selecting the target disk](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-select-disk.png)
 ![Installation starting](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/Installation/install-macos-start.png)

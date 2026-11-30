@@ -19,6 +19,15 @@ This is the long way round. Take it when:
 - **and** you would rather have Apple's own installer than a
   [ready image](images.md) somebody else prepared.
 
+!!! danger "Before you start, unmount anything called `USB` or `EFI`"
+    Both the program, in v1.0.8 and earlier, and the commands on this page find
+    the new image by those two names. If a stick called `USB` is plugged in,
+    `createinstallmedia` can erase **that** one. If a volume called `EFI` is
+    mounted - on a hackintosh, often the EFI partition it boots from - the `EFI`
+    folder on it can be replaced.
+
+    Eject them first, and check that neither name is in `ls /Volumes`.
+
 !!! tip "The program does all of this for you"
     Open the **USB stick** pane, choose **Installer image**, point it at the
     installer app, and it runs
@@ -202,12 +211,12 @@ container here just gets thrown away.
 ## 5. Write the installer
 
 ```
-sudo "/Applications/Install macOS Sequoia.app/Contents/Resources/createinstallmedia" \
-  --volume /Volumes/USB --nointeraction
+sudo "/Applications/Install macOS Tahoe.app/Contents/Resources/createinstallmedia" \
+  --volume /Volumes/USB
 ```
 
-`--nointeraction` skips the *type Y to erase* prompt. Leave it off the first
-time if you would rather be asked.
+It asks you to type `Y` before it erases, and names the volume: read it.
+`--nointeraction` skips that question.
 
 ```
 Erasing disk: 0%... 10%... 20%... 30%... 100%

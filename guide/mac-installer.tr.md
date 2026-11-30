@@ -18,6 +18,14 @@ Bu uzun yol. Şu durumda tercih edin:
 - **ve** başkasının hazırladığı [hazır imaj](images.md) yerine Apple'ın kendi
   yükleyicisini tercih ediyorsunuz.
 
+!!! danger "Başlamadan önce `USB` ya da `EFI` adlı ne varsa çıkarın"
+    Hem program (v1.0.8 ve öncesi) hem de bu sayfadaki komutlar yeni imajı bu iki
+    adla bulur. `USB` adlı bir bellek takılıysa `createinstallmedia` **onu**
+    silebilir. `EFI` adlı bir birim bağlıysa — hackintosh'ta çoğu zaman sistemin
+    açıldığı EFI bölümü — içindeki `EFI` klasörü değiştirilebilir.
+
+    Önce onları çıkarın ve `ls /Volumes` çıktısında iki adın da olmadığına bakın.
+
 !!! tip "Program bunların hepsini sizin için yapıyor"
     **USB stick** panelini açın, **Installer image** yolunu seçin, yükleyici
     uygulamasını gösterin; bu sayfadaki
@@ -199,12 +207,12 @@ buradaki bir APFS kabı boşa gider.
 ## 5. Yükleyiciyi yazın
 
 ```
-sudo "/Applications/Install macOS Sequoia.app/Contents/Resources/createinstallmedia" \
-  --volume /Volumes/USB --nointeraction
+sudo "/Applications/Install macOS Tahoe.app/Contents/Resources/createinstallmedia" \
+  --volume /Volumes/USB
 ```
 
-`--nointeraction`, *silmek için Y yazın* sorusunu atlar. İlk seferde sorulmasını
-istiyorsanız koymayın.
+Silmeden önce birimin adını söyleyip `Y` yazmanızı ister: okuyun.
+`--nointeraction` bu soruyu atlar.
 
 ```
 Erasing disk: 0%... 10%... 20%... 30%... 100%
