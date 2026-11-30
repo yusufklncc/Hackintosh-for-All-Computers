@@ -328,7 +328,33 @@ def dump(work, into):
         out = ssdt.d.dump_tables(str(Path(into).resolve()))
     except _Unattended as exc:
         return None, f'the tables could not be dumped without asking: {exc}' 
+    if out:
+        withhold(out)
     return (Path(out) if out else None), ('' if out else 'nothing was dumped')
+
+
+# Tables that are somebody's and not about the machine. MSDM is the Windows
+# product key, in the clear, on every PC sold with Windows; SLIC is the older
+# activation of the same kind. No SSDT is written from either, and this folder
+# is one people are told to send to whoever is helping them.
+PERSONAL = ('MSDM', 'SLIC')
+
+
+def withhold(folder):
+    """Delete the personal tables from a dump, by what they say they are.
+
+    By the four letters at the head of the file and by the name both: the tools
+    number a table that comes twice, and one was renamed on the way here."""
+    gone = []
+    for f in Path(folder).iterdir():
+        if not f.is_file():
+            continue
+        with open(f, 'rb') as fh:
+            head = fh.read(4).decode('latin-1')
+        if head in PERSONAL or f.name.upper()[:4] in PERSONAL:
+            f.unlink()
+            gone.append(f.name)
+    return sorted(gone)
 
 
 # Every key OpenCore requires of an ACPI patch, with the value it takes when

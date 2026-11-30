@@ -49,25 +49,8 @@ def darwin_of(row):
     return None
 
 
-def intact(folder):
-    """Whether a BaseSystem.dmg in this folder matches its chunklist.
-
-    macrecovery's own check, the one it runs after every download."""
-    folder = Path(folder)
-    dmg, cnk = folder / 'BaseSystem.dmg', folder / 'BaseSystem.chunklist'
-    if not (dmg.exists() and cnk.exists()):
-        return False
-    tool = recovery.vendored()
-    if tool is None:
-        return False
-    try:
-        import contextlib
-        import io
-        with contextlib.redirect_stdout(io.StringIO()):
-            recovery._load(tool).verify_image(str(dmg), str(cnk))
-        return True
-    except Exception:          # a short or damaged image raises; fetch it again
-        return False
+# what is on the stick already, and whether it is this macOS: recovery.py's
+intact = recovery.intact
 
 
 def plan(row):
@@ -118,7 +101,14 @@ def steps(p):
 
 
 def check_room(exfat, row):
-    need = (row['size'] if row['size'] > 0 else 0) + SLACK
+    # what an earlier run left is part of what this needs: asked for all of it
+    # again, a download that had most of it could never be finished
+    have = 0
+    for pkg in (row.get('prod') or {}).get('packages', []):
+        there = Path(exfat) / os.path.basename(pkg.get('URL', ''))
+        if there.name and there.is_file():
+            have += min(there.stat().st_size, pkg.get('Size') or there.stat().st_size)
+    need = max(0, (row['size'] if row['size'] > 0 else 0) - have) + SLACK
     free = shutil.disk_usage(exfat).free
     if free < need:
         return (f'{exfat} has {free / 1e9:.1f} GB free and this needs about '
@@ -158,29 +148,28 @@ def build(row, fat, exfat, efi=None, work=None, g=None, say=print):
     choice = recovery.find(p['boot_recovery'])
     if not choice:
         return p, f'{p["boot_recovery"]} is not in macrecovery\'s board list'
-    if intact(fat / recovery.FOLDER):
-        # a second go after the window closed: what is there already checks
-        # out against Apple's chunklist, so 700 MB is not fetched again
-        say(f'      {GREEN}already on the stick, and it checks out{RESET}')
-    else:
-        files, complaint = recovery.fetch(choice, fat)
-        if complaint:
-            return p, complaint
+    files, complaint = recovery.ensure(choice, fat, say=say)
+    if complaint:
+        return p, complaint
 
     if p['basesystem_on_exfat']:
         say(f'{BOLD}{row["name"]}\'s BaseSystem, for UnPlugged{RESET}')
         own = recovery.find(row['name'])
         if not own:
             return p, f'{row["name"]} is not in macrecovery\'s board list'
-        if intact(exfat):
+        if intact(exfat, own):
             say(f'      {GREEN}already on the stick, and it checks out{RESET}')
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 files, complaint = recovery.fetch(own, tmp)
                 if complaint:
                     return p, complaint
+                # the old one's name goes first: cut off half way, what is here
+                # must not be taken for either
+                (exfat / recovery.WHICH).unlink(missing_ok=True)
                 for f in (Path(tmp) / recovery.FOLDER).glob('BaseSystem.*'):
                     shutil.copy2(f, exfat / f.name)
+                (exfat / recovery.WHICH).write_text(recovery.which(own) + '\n', encoding='utf-8')
 
     complaint = _installer(row, exfat, work, g, say)
     return p, complaint or None
@@ -228,6 +217,8 @@ def _from_package(p, row, fat, exfat, work, g, say):
         return p, f'Apple\'s {row["name"]} package came without a BaseSystem.dmg'
     target = Path(fat) / recovery.FOLDER
     target.mkdir(parents=True, exist_ok=True)
+    # no board of macrecovery's, so no name of its own: the next run fetches
+    (target / recovery.WHICH).unlink(missing_ok=True)
     for f in found:
         shutil.copy2(f, target / f.name)
     say(f'      {GREEN}its BaseSystem is the recovery, in {target}{RESET}')

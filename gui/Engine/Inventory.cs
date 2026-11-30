@@ -222,6 +222,9 @@ public sealed class RecoveryList
 public sealed class Stick
 {
     [JsonPropertyName("device")] public string Device { get; set; } = "";
+    // which disk it is: "disk4" is whatever was plugged in fourth, and goes to
+    // the next one when this is pulled out
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("size")] public string Size { get; set; } = "";
     [JsonPropertyName("bus")] public string Bus { get; set; } = "";

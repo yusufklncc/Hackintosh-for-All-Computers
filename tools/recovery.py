@@ -478,6 +478,11 @@ def fetch(choice, into, tool=None, every=0.5):
     # forking the tool over a column count would not be.
     width, os.get_terminal_size = os.get_terminal_size, lambda *_: os.terminal_size((80, 24))
     said = Progress(every, out=sys.stdout)
+    # neither this tool nor urllib has a limit of its own: a connection that went
+    # quiet was waited on for ever
+    import socket
+    patience = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(120)
     try:
         with redirect_stdout(said):
             code = module.main()
@@ -490,6 +495,7 @@ def fetch(choice, into, tool=None, every=0.5):
         return _sweep(folder, before), f'the download stopped: {broke!r}'
     finally:
         sys.argv, os.get_terminal_size = was, width
+        socket.setdefaulttimeout(patience)
         said.close()
 
     files = present(into)
@@ -502,6 +508,14 @@ def fetch(choice, into, tool=None, every=0.5):
         # verify".
         gone = any('No such file or directory' in line
                    for line in said.frames[-12:])
+        # and a third, which is neither: Apple was asked and said no, or was not
+        # reached. Nothing was downloaded, so nothing can be wrong with it
+        refused = next((line.strip() for line in reversed(said.frames[-12:])
+                        if 'HTTP Error' in line or 'HTTPError' in line or 'urlopen error' in line), '')
+        if refused:
+            return _sweep(folder, before), (
+                f'Apple did not answer the request ({refused}), so nothing was downloaded. '
+                'Try again later')
         if gone:
             return _sweep(folder, before), (
                 f'the download finished and then {FOLDER} was not where it had '
@@ -513,6 +527,60 @@ def fetch(choice, into, tool=None, every=0.5):
                                        'sent; downloading it again is the fix')
     if not files:
         return [], 'the download reported success but wrote nothing'
+    return files, None
+
+
+# Which macOS a BaseSystem on a stick is. Apple's chunklist proves that an image
+# is Apple's, not which one it is, and a stick used for Sonoma and then for
+# Sequoia kept Sonoma's and said that it checked out.
+WHICH = 'BaseSystem.macos'
+
+
+def which(choice):
+    return f"{choice['name']} {choice.get('board', '')}".strip()
+
+
+def intact(folder, choice=None, tool=None):
+    """Whether the BaseSystem in a folder is whole, is Apple's, and is this one."""
+    folder = Path(folder)
+    dmg, cnk = folder / 'BaseSystem.dmg', folder / 'BaseSystem.chunklist'
+    if not (dmg.exists() and cnk.exists()):
+        return False
+    if choice is not None:
+        try:
+            said = (folder / WHICH).read_text(encoding='utf-8').strip()
+        except (OSError, UnicodeDecodeError):
+            return False
+        if said != which(choice):
+            return False
+    tool = tool or vendored()
+    if tool is None:
+        return False
+    try:
+        import io
+        with redirect_stdout(io.StringIO()):
+            _load(tool).verify_image(str(dmg), str(cnk))
+        return True
+    except Exception:          # a short or damaged image raises; fetch it again
+        return False
+
+
+def ensure(choice, into, say=print):
+    """The recovery at <into>/com.apple.recovery.boot, fetched unless it is there.
+
+    For a stick, which is used again: what is there is kept when it is this
+    macOS and whole, and replaced when it is not. Returns (files, complaint)."""
+    folder = Path(into) / FOLDER
+    if intact(folder, choice):
+        say(f'      {choice["name"]} is already there, and it checks out')
+        return present(into), None
+    if folder.is_dir():
+        for old in folder.glob('BaseSystem.*'):
+            old.unlink()
+    files, complaint = fetch(choice, into)
+    if complaint:
+        return files, complaint
+    (folder / WHICH).write_text(which(choice) + '\n', encoding='utf-8')
     return files, None
 
 
@@ -555,7 +623,9 @@ def _say_network(report):
     if report:
         try:
             import detect
-            hw = detect.read_report(report)
+            hw, complaint = detect.read_report(report)
+            if complaint:
+                print(f'  {YELLOW}{complaint}{RESET}')
         except Exception:
             hw = None
     else:
@@ -587,6 +657,9 @@ def main(argv=None):
                     help='a hardware report for the machine being installed, '
                          'so this can say whether recovery can reach the '
                          'network there')
+    ap.add_argument('--again', action='store_true',
+                    help='for a stick: keep what is there when it is this macOS and '
+                         'whole, and replace it when it is not')
     a = ap.parse_args(argv)
 
     tool = vendored()
@@ -616,7 +689,7 @@ def main(argv=None):
         return 1
 
     standing = present(a.out)
-    if standing:
+    if standing and not a.again:
         print(f'{YELLOW}{Path(a.out) / FOLDER} already holds '
               f'{", ".join(n for n, _ in standing)}{RESET}')
         print(f'{DIM}  delete them first; this will not overwrite a download '
@@ -627,7 +700,7 @@ def main(argv=None):
     print(f"{BOLD}Fetching {choice['label']} from Apple{RESET}")
     print(f"{DIM}  board {choice['board']}, serial {NO_SERIAL}, into "
           f"{Path(a.out) / FOLDER}{RESET}")
-    files, complaint = fetch(choice, a.out, tool)
+    files, complaint = (ensure(choice, a.out) if a.again else fetch(choice, a.out, tool))
     if complaint:
         print(f'{YELLOW}  {complaint}{RESET}')
         return 1

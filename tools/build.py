@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ocgen
+import swapin
 
 SRC = Path('EFI')          # payload that ships with the repository
 PROFILES = Path('profiles')
@@ -340,18 +341,34 @@ def main(argv=None):
             print(f'  identity     {was} -> {a.smbios}, asked for')
     serial = apply_identity(config, a.identity, warn)
 
+    # It used to delete whatever was at --out and write there. On an EFI
+    # partition that is Windows; on a second build it is every kext and edit of
+    # the person's own. So anything foreign is refused, and the EFI that was
+    # there is kept beside the new one.
     out = Path(a.out)
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
-    copied = copy_payload(config, out, warn,
-                          {e['BundlePath']: e['SourcePath']
-                           for e in added if e.get('SourcePath')},
-                          extra_acpi=acpi_extra)
+    complaint = swapin.not_ours(out)
+    if complaint:
+        print(f'  {complaint}')
+        return 2
+    copied = 0
+
+    def fill(fresh):
+        nonlocal copied
+        copied = copy_payload(config, fresh, warn,
+                              {e['BundlePath']: e['SourcePath']
+                               for e in added if e.get('SourcePath')},
+                              extra_acpi=acpi_extra)
+        cfg = fresh / 'OC' / 'config.plist'
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        with open(cfg, 'wb') as fh:
+            plistlib.dump(config, fh, sort_keys=False)
+
+    try:
+        kept = swapin.into(out, fill, keep=out.with_name(f'{out.name}-previous'))
+    except OSError as exc:
+        print(f'  the EFI could not be written ({exc}); what was at {out} is as it was')
+        return 2
     cfg = out / 'OC' / 'config.plist'
-    cfg.parent.mkdir(parents=True, exist_ok=True)
-    with open(cfg, 'wb') as fh:
-        plistlib.dump(config, fh, sort_keys=False)
 
     status = 'skipped'
     if not a.no_validate:
@@ -374,6 +391,8 @@ def main(argv=None):
         print(f'  boot-args    {config["NVRAM"]["Add"][guid]["boot-args"]}')
     print(f'  payload      {copied} items')
     print(f'  ocvalidate   {status}')
+    if kept:
+        print(f'  kept         the EFI that was there is {kept}')
     if a.notes and Path(a.notes).exists():
         target = out.parent / 'NEXT-STEPS.txt'
         target.write_text(Path(a.notes).read_text(encoding='utf-8'), encoding='utf-8')

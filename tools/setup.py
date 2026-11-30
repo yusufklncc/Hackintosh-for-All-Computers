@@ -558,6 +558,9 @@ def main():
     ap.add_argument('--usb-place', metavar='VOLUME',
                     help='copy the EFI and the recovery onto a stick that is '
                          'already formatted')
+    ap.add_argument('--usb-key', metavar='KEY',
+                    help='with --usb-prepare or --usb-place: which disk is meant, as '
+                         '--usb-list gave it')
     ap.add_argument('--usb-prepare', metavar='DEVICE',
                     help='ERASE that removable disk and format it FAT32 under '
                          'GPT; only ever a disk --usb-list offered')
@@ -629,10 +632,11 @@ def main():
         # tables inside its own unpacked copy, where they never are.
         for opt in ('machine', 'report', 'usb_map', 'acpi_tables',
                     'recovery_to', 'usb_place', 'recovery_from',
-                    'recovery_newest', 'installer_plan', 'make_installer',
-                    'installer_out', 'installer_efi', 'installer_script',
-                    'usb_fat', 'usb_exfat'):
-            if getattr(a, opt):
+                    'installer_plan', 'make_installer', 'installer_out',
+                    'installer_efi', 'usb_fat', 'usb_exfat'):
+            # a path, and not a switch: two switches stood in this list, and a
+            # folder divided by True ended the packaged program - only that one
+            if isinstance(getattr(a, opt), str) and getattr(a, opt):
                 setattr(a, opt, str((started_in / getattr(a, opt)).resolve()))
 
     if a.check_tools:
@@ -657,6 +661,8 @@ def main():
         # the same tool the console drives, so a window and a terminal put the
         # same things in the same places
         argv = ['--place', a.usb_place, '--efi', a.out]
+        if a.usb_key:
+            argv += ['--key', a.usb_key]
         if a.recovery_from:
             argv += ['--recovery', a.recovery_from]
         return stick.main(argv)
@@ -664,9 +670,9 @@ def main():
     if a.usb_prepare:
         # --yes because the window has already asked, in front of the disk's
         # name and size. What stops the wrong disk is not the question: it is
-        # that usb.prepare refuses anything --usb-list did not offer, checked
-        # again at the moment it runs.
-        return stick.main(['--prepare', a.usb_prepare, '--yes']
+        # that stick.prepare refuses anything --usb-list did not offer, and
+        # anything but the disk that key was given for, at the moment it runs.
+        return stick.main(['--prepare', a.usb_prepare, '--yes', '--key', a.usb_key or '']
                           + (['--offline'] if a.offline_layout else []))
 
     if a.offline_list:
@@ -677,6 +683,12 @@ def main():
 
     if a.usb_offline:
         import offline as _off
+        import stick as _stick
+        if a.usb_key and not all(_stick.holding(v, a.usb_key)
+                                 for v in (a.usb_fat or '', a.usb_exfat or '')):
+            print(f'{YELLOW}those volumes are not on the stick that was chosen any more. '
+                  f'Nothing was written; look at the list again{RESET}')
+            return 1
         return _off.main(['--macos', a.usb_offline, '--fat', a.usb_fat or '',
                           '--exfat', a.usb_exfat or '', '--efi', a.out])
 
@@ -685,7 +697,17 @@ def main():
         # for com.apple.recovery.boot. recovery.py does the whole thing, so
         # what a person gets here and from that tool cannot differ.
         where = a.recovery_to or str(Path(a.out).resolve().parent)
-        return recovery.main(['--macos', a.recovery, '--out', where])
+        again = []
+        if a.usb_key:
+            # onto a stick: the one that was chosen, and written over, because a
+            # stick is used again and this is what it is for
+            import stick as _stick
+            if not _stick.holding(where, a.usb_key):
+                print(f'{YELLOW}{where} is not on the stick that was chosen any more. '
+                      f'Nothing was downloaded; look at the list again{RESET}')
+                return 1
+            again = ['--again']
+        return recovery.main(['--macos', a.recovery, '--out', where] + again)
 
     if a.installer_plan:
         import installer as _inst
@@ -1480,6 +1502,10 @@ def community_step(hw, darwin, a):
         if any(c in [q['name'] for q in picks] for c in p.get('conflicts', [])):
             print(f'      {DIM}{p["name"]}: not offered beside '
                   f'{", ".join(c for c in p["conflicts"] if c in [q["name"] for q in picks])}{RESET}')
+            continue
+        why = community.outside(p, darwin)
+        if why:
+            print(f'      {DIM}{why}, so it is not offered{RESET}')
             continue
         print(f'\n  {p["name"]}  {DIM}{p["stage"]}, {p.get("licence", "")}, '
               f'{p.get("release", "")}{RESET}')

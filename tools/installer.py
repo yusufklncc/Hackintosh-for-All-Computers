@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import swapin
 import sysenv  # noqa: F401  diskutil and ioreg are in /usr/sbin
 import ui
 
@@ -128,10 +129,13 @@ def create(into, gib):
     out = Path(into).expanduser()
     # hdiutil appends .dmg whatever it is asked for, so it is named without a
     # suffix here and renamed at the end to whatever was wanted
-    stem = out.with_suffix('')
-    made = stem.with_suffix('.dmg')
-    if made.exists():
-        return None, f'{made} is already there; move it or pick another name'
+    # without only the suffixes that are suffixes: macOS-26.6.2 is a name with
+    # dots in it, and hdiutil was told one thing while another was looked for
+    stem = out.with_suffix('') if out.suffix.lower() in ('.raw', '.img', '.dmg') else out
+    made = Path(f'{stem}.dmg')
+    for there in {made, out}:
+        if there.exists():
+            return None, f'{there} is already there; move it or pick another name'
     done = _run('hdiutil', 'create', '-size', f'{gib}g', '-type', 'UDIF',
                 '-layout', 'NONE', '-o', str(stem))
     if done.returncode:
@@ -168,18 +172,35 @@ def partition(device):
     return None
 
 
-def mounted(label):
-    """Where a volume of that name is, or None."""
-    where = Path('/Volumes') / label
-    return where if where.is_dir() else None
+def mount_of(device, n):
+    """Where partition n of a disk is mounted, or None.
+
+    Asked of the disk. The image's volumes are called EFI and USB, and so is the
+    partition a hackintosh boots from and any stick this program made: whichever
+    of two was mounted first is the one in /Volumes under that name, and the
+    other is "USB 1". By name this erased the person's own."""
+    done = _run('diskutil', 'info', '-plist', f'{device}s{n}')
+    if done.returncode:
+        return None
+    try:
+        about = plistlib.loads(done.stdout.encode())
+    except Exception:                              # noqa: BLE001 - shape unknown
+        return None
+    where = about.get('MountPoint') or ''
+    if about.get('ParentWholeDisk') != Path(device).name or not where:
+        return None
+    return Path(where)
 
 
-def privileged(app, device, legacy=True):
+def privileged(app, device, legacy=True, volume=None):
     """The half that needs root, as one script.
 
     One script and not two calls, so a person is asked to approve once and can
     read the whole of what they are approving. It is printed by --script and
     run by the window; neither builds a different one."""
+    disk = Path(device).name
+    number = disk.removeprefix('disk')
+    volume = str(volume) if volume else f'/Volumes/{VOLUME}'
     steps = [
         '#!/bin/sh',
         '# Written by tools/installer.py. Everything here needs root:',
@@ -187,13 +208,21 @@ def privileged(app, device, legacy=True):
         '#   BootInstall writes a master boot record.',
         'set -e',
         '',
+        '# createinstallmedia erases the volume it is given. It is given this one',
+        f'# only while it is on {disk}, the image made for it.',
+        f'VOLUME={shlex.quote(volume)}',
+        'ON=$(diskutil info "$VOLUME" | sed -n "s/^ *Part of Whole: *//p")',
+        f'if [ "$ON" != {shlex.quote(disk)} ]; then',
+        f'  echo "$VOLUME is not on {disk}, so nothing was written" >&2',
+        '  exit 1',
+        'fi',
+        '',
         'echo "==> Writing the installer (this is the long part)"',
         f'{shlex.quote(str(creator(app)))} \\',
-        f'  --volume {shlex.quote(f"/Volumes/{VOLUME}")} --nointeraction',
+        '  --volume "$VOLUME" --nointeraction',
     ]
     tools = legacy_tools()
     if legacy and tools:
-        number = re.sub(r'\D', '', Path(device).name)
         steps += [
             '',
             'echo "==> Making it bootable on a legacy BIOS"',
@@ -218,27 +247,17 @@ def ask_macos(script, why):
     if done.returncode:
         said = (done.stderr or '').strip()
         if 'User canceled' in said or '-128' in said:
-            return 'you cancelled the password prompt, so nothing was written'
+            return 'you cancelled the password prompt, so there is no image'
         return said or 'the privileged step failed with nothing to say'
     return None
 
 
-def place_efi(efi, label=EFI_LABEL):
-    """The EFI folder onto the FAT32 partition, beside whatever boots it."""
-    root = mounted(label)
+def place_efi(efi, device):
+    """The EFI folder onto the image's FAT32 partition, beside whatever boots it."""
+    root = mount_of(device, 1)
     if root is None:
-        return f'no volume called {label} is mounted'
-    source = Path(efi).expanduser()
-    if source.name.upper() != 'EFI' and (source / 'EFI').is_dir():
-        source = source / 'EFI'
-    if not (source / 'BOOT' / 'BOOTx64.efi').exists():
-        return (f'{source} has no BOOT/BOOTx64.efi in it, so it is not an EFI '
-                f'folder OpenCore would boot')
-    target = root / 'EFI'
-    if target.exists():
-        shutil.rmtree(target)
-    shutil.copytree(source, target)
-    return None
+        return f'the first partition of {device} is not mounted'
+    return swapin.place_efi(efi, root)
 
 
 def _size(n):
@@ -290,6 +309,12 @@ def main(argv=None):
         print(json.dumps({'t': 'installer', 'available': True, **told}))
         return 0
 
+    if a.script:
+        # the same text, with N for the number the image's disk gets when it is
+        # attached: what runs has that number in it and nothing else different
+        print(privileged(app, '/dev/diskN', legacy=not a.no_legacy))
+        return 0
+
     if a.plan or not a.out:
         print(f'{BOLD}{told["name"] or app.name} {told["version"] or ""}{RESET}')
         print(f'  the app is           {_size(told["app"]):>12}')
@@ -299,12 +324,8 @@ def main(argv=None):
         print(f'  {GREEN}image: {told["gib"]} GiB{RESET}')
         print(f'{DIM}  hdiutil and du count in GiB; diskutil prints decimal GB, '
               f'which is\n  the same number said differently.{RESET}')
-        if not a.out:
-            return 0
-
-    if a.script:
-        print(privileged(app, '/dev/diskN', legacy=not a.no_legacy))
         return 0
+
 
     made, complaint = create(a.out, told['gib'])
     if complaint:
@@ -314,10 +335,12 @@ def main(argv=None):
 
     device, complaint = attach(made)
     if complaint:
+        made.unlink(missing_ok=True)
         print(f'{YELLOW}{complaint}{RESET}')
         return 1
     print(f'  attached as {device}')
 
+    done = False
     try:
         complaint = partition(device)
         if complaint:
@@ -325,7 +348,11 @@ def main(argv=None):
             return 1
         print(f'  partitioned {device}: {EFI_LABEL} then {VOLUME}')
 
-        script = privileged(app, device, legacy=not a.no_legacy)
+        volume = mount_of(device, 2)
+        if volume is None:
+            print(f'{YELLOW}the second partition of {device} is not mounted{RESET}')
+            return 1
+        script = privileged(app, device, legacy=not a.no_legacy, volume=volume)
         print(f'\n{BOLD}This next part needs an administrator password{RESET}')
         print(f'{DIM}  createinstallmedia blesses a volume and BootInstall '
               f'writes a master\n  boot record; neither can be done without '
@@ -336,13 +363,18 @@ def main(argv=None):
             return 1
 
         if a.efi:
-            complaint = place_efi(a.efi)
+            complaint = place_efi(a.efi, device)
             if complaint:
                 print(f'{YELLOW}{complaint}{RESET}')
                 return 1
             print(f'  put the EFI folder on {EFI_LABEL}')
+        done = True
     finally:
         detach(device)
+        if not done:
+            # ours, made a moment ago and not finished: left there it only makes
+            # the next run refuse because something of that name exists
+            made.unlink(missing_ok=True)
 
     final = Path(a.out).expanduser()
     if final != made:

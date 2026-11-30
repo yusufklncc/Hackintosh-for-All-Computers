@@ -25,15 +25,18 @@ and it fires on any module called `usb` - the frozen build died on it in CI,
 in a traceback about pyusb that has nothing to do with anything here.
 """
 import argparse
+import hashlib
 import json
 import os
 import plistlib
-import shutil
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import swapin
 import sysenv  # noqa: F401  diskutil and ioreg are in /usr/sbin
 import ui
 
@@ -46,10 +49,28 @@ RECOVERY = 'com.apple.recovery.boot'
 LOADER = Path('EFI') / 'BOOT' / 'BOOTx64.efi'
 
 
-def _run(*command):
+class _Late:
+    """A command that was still going when it was stopped being waited for."""
+    returncode = -1
+    stdout = ''
+
+    def __init__(self, seconds):
+        self.stderr = (f'it had not finished after {seconds} seconds. It may have '
+                       'started: look at the disk before doing anything else')
+
+
+def _run(*command, seconds=60):
     """A command and its output, or None when it is not there to run."""
+    if command[0] == 'powershell':
+        # PowerShell writes a pipe in the console's code page: a volume called
+        # Yaz\u0131l\u0131m came back undecodable and the whole list with it
+        command = command[:-1] + ('[Console]::OutputEncoding = '
+                                  '[System.Text.Encoding]::UTF8; ' + command[-1],)
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(command, capture_output=True, encoding='utf-8',
+                              errors='replace', timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return _Late(seconds)
     except (OSError, subprocess.SubprocessError):
         return None
     return done
@@ -65,31 +86,69 @@ def _sizeof(count):
 
 # --- what this computer booted from ------------------------------------------
 
-def _booted_from():
-    """The whole disk holding the running system, so it can be left out.
+# Where a running Linux has its system, whichever of these a disk carries. A live
+# USB's root is an overlay that names no disk at all, so the medium's own mount
+# point is what gives it away.
+SYSTEM_MOUNTS = {'/', '/boot', '/boot/efi', '/efi', '/usr', '/var', '/home', '/etc/hosts',
+                 '/nix', '/nix/store', '/sysroot', '[SWAP]', '/cdrom', '/isodevice',
+                 '/mnt/live', '/lib/live/mount/medium'}
+SYSTEM_UNDER = ('/run/live/', '/run/initramfs/', '/run/archiso/', '/run/miso/',
+                '/run/media/live', '/run/rootfsbase', '/lib/live/', '/run/install/')
+
+
+def _everywhere(node):
+    """Every mount point of a disk and of everything on it, LUKS and LVM included."""
+    got = [node.get('mountpoint')] + list(node.get('mountpoints') or [])
+    for child in node.get('children') or []:
+        got += _everywhere(child)
+    return [m for m in got if m]
+
+
+def _carries_system(disk):
+    return any(m in SYSTEM_MOUNTS or m.startswith(SYSTEM_UNDER) for m in _everywhere(disk))
+
+
+def _booted_disks():
+    """The whole disks the running system is on, or None when it could not be told.
 
     Named, not guessed. "the first disk" and "the internal one" are both wrong
-    on some machine somebody owns."""
+    on some machine somebody owns. More than one, because the disk a system says
+    it is on is often not the one that can be erased: on APFS it is a container
+    that diskutil makes up, and the disk under it is another name."""
     if sys.platform == 'darwin':
         got = _run('diskutil', 'info', '-plist', '/')
-        if got and got.returncode == 0:
-            try:
-                return plistlib.loads(got.stdout.encode()).get('ParentWholeDisk')
-            except Exception:                      # noqa: BLE001 - shape unknown
-                return None
+        if not got or got.returncode != 0:
+            return None
+        try:
+            about = plistlib.loads(got.stdout.encode())
+        except Exception:                          # noqa: BLE001 - shape unknown
+            return None
+        names = [about.get('ParentWholeDisk')] + [
+            s.get('APFSPhysicalStore') if isinstance(s, dict) else s
+            for s in about.get('APFSPhysicalStores') or []]
+        found = {m.group(0) for m in (re.match(r'disk\d+', n) for n in names if n) if m}
+        return found or None
     if sys.platform.startswith('linux'):
+        tree = _lsblk()
+        if tree is None:
+            return None
+        found = {d['name'] for d in tree if d.get('type') == 'disk' and _carries_system(d)}
         got = _run('findmnt', '-no', 'SOURCE', '/')
-        if got and got.returncode == 0:
-            part = got.stdout.strip()
-            whole = _run('lsblk', '-no', 'PKNAME', part)
-            if whole and whole.returncode == 0 and whole.stdout.strip():
-                return whole.stdout.strip().splitlines()[0]
+        if got and got.returncode == 0 and got.stdout.strip().startswith('/dev/'):
+            # btrfs adds the subvolume: /dev/sdb2[/root]
+            part = re.sub(r'\[.*\]$', '', got.stdout.strip().splitlines()[0])
+            # -s walks down to what it is made of, through LUKS and LVM
+            under = _run('lsblk', '-s', '-n', '-l', '-o', 'NAME,TYPE', part)
+            if under and under.returncode == 0:
+                found |= {row[0] for row in (line.split() for line in under.stdout.splitlines())
+                          if len(row) == 2 and row[1] == 'disk'}
+        return found
     if sys.platform.startswith('win'):
         got = _run('powershell', '-NoProfile', '-Command',
                    '(Get-Partition -DriveLetter '
                    '$env:SystemDrive.Substring(0,1)).DiskNumber')
         if got and got.returncode == 0 and got.stdout.strip().isdigit():
-            return got.stdout.strip()
+            return {got.stdout.strip()}
     return None
 
 
@@ -113,9 +172,12 @@ def _macos_sticks():
             about = plistlib.loads(info.stdout.encode())
         except Exception:                          # noqa: BLE001
             continue
-        # external and physical is diskutil's answer; these two are ours, and
-        # they are what stops a Thunderbolt drive somebody works off
-        if about.get('Internal'):
+        # external and physical is diskutil's answer; these are ours, and they
+        # are what stops a Thunderbolt drive somebody works off
+        removable = bool(about.get('Removable') or about.get('Ejectable')
+                         or about.get('RemovableMediaOrExternalDevice'))
+        if (about.get('Internal') or not removable
+                or about.get('BusProtocol') not in ('USB', 'Secure Digital', 'FireWire')):
             continue
         scheme, volumes = _macos_layout(device)
         out.append({
@@ -123,9 +185,13 @@ def _macos_sticks():
             'name': (about.get('MediaName') or '').strip() or 'unnamed',
             'bytes': int(about.get('TotalSize') or 0),
             'bus': about.get('BusProtocol') or '',
-            'removable': bool(about.get('Removable')
-                              or about.get('RemovableMediaOrExternalDevice')
-                              or about.get('Ejectable')),
+            'removable': removable,
+            # what it is, as opposed to what it is called now: disk4 is whatever
+            # was plugged in fourth, and another disk gets the name when this one
+            # is pulled out
+            'marks': [about.get('MediaName'), about.get('TotalSize'),
+                      about.get('DeviceTreePath'), about.get('DiskUUID')]
+                     + [v.get('uuid') for v in volumes],
             'scheme': scheme,
             'volumes': volumes,
             'mounted': [v['mount'] for v in volumes if v['mount']],
@@ -154,7 +220,7 @@ def _macos_layout(device):
         for part in disk.get('Partitions', []) or []:
             about = _run('diskutil', 'info', '-plist',
                          f"/dev/{part['DeviceIdentifier']}")
-            kind, named, size, free = '', '', 0, 0
+            kind, named, size, free, uuid = '', '', 0, 0, ''
             if about and about.returncode == 0:
                 try:
                     read = plistlib.loads(about.stdout.encode())
@@ -162,13 +228,14 @@ def _macos_layout(device):
                     named = read.get('FilesystemName') or ''
                     size = read.get('VolumeSize') or read.get('Size') or 0
                     free = read.get('FreeSpace') or 0
+                    uuid = read.get('VolumeUUID') or read.get('DiskUUID') or ''
                 except Exception:                  # noqa: BLE001
                     pass
             volumes.append({
                 'name': part.get('VolumeName') or '',
                 'fs': kind, 'called': named,
                 'bytes': int(size or 0), 'free': int(free or 0),
-                'mount': part.get('MountPoint') or '',
+                'mount': part.get('MountPoint') or '', 'uuid': uuid,
             })
     return scheme, volumes
 
@@ -177,31 +244,53 @@ def _macos_mounts(device):
     return [v['mount'] for v in _macos_layout(device)[1] if v['mount']]
 
 
+def _mounted_soon(device, want=1, tries=10):
+    """The mounts, once they are there: diskutil answers before the last of them."""
+    for n in range(tries):
+        got = _macos_mounts(device)
+        if len(got) >= want:
+            return got
+        time.sleep(0.5)
+    return got
+
+
 # FSVER, FSSIZE and FSAVAIL are newer than lsblk itself: asking for them on an
 # older util-linux fails the whole command, and a stick list that came back
 # empty because of a column name is indistinguishable from no stick at all.
 LSBLK_FULL = ('NAME,SIZE,RM,TRAN,MODEL,TYPE,MOUNTPOINT,FSTYPE,FSVER,FSSIZE,'
-              'FSAVAIL,PTTYPE,LABEL')
-LSBLK_PLAIN = 'NAME,SIZE,RM,TRAN,MODEL,TYPE,MOUNTPOINT,FSTYPE,PTTYPE,LABEL'
+              'FSAVAIL,PTTYPE,LABEL,SERIAL,UUID')
+LSBLK_PLAIN = 'NAME,SIZE,RM,TRAN,MODEL,TYPE,MOUNTPOINT,FSTYPE,PTTYPE,LABEL,SERIAL,UUID'
+
+
+def _on(flag):
+    """lsblk's yes and no. util-linux before 2.33 writes them as the strings "1"
+    and "0", and "0" is true to Python: every internal disk was removable."""
+    return flag in (True, 1, '1', 'true')
+
+
+def _lsblk():
+    """lsblk's tree of disks, or None when it did not answer."""
+    for columns in (LSBLK_FULL, LSBLK_PLAIN):
+        # without the size columns the verdict has less to go on, which is
+        # better than no list
+        got = _run('lsblk', '-J', '-b', '-o', columns)
+        if got and got.returncode == 0:
+            try:
+                return json.loads(got.stdout).get('blockdevices', [])
+            except json.JSONDecodeError:
+                return None
+    return None
 
 
 def _linux_sticks():
-    got = _run('lsblk', '-J', '-b', '-o', LSBLK_FULL)
-    if not got or got.returncode != 0:
-        # without the size columns the verdict has less to go on, which is
-        # better than no list
-        got = _run('lsblk', '-J', '-b', '-o', LSBLK_PLAIN)
-    if not got or got.returncode != 0:
-        return []
-    try:
-        tree = json.loads(got.stdout)
-    except json.JSONDecodeError:
+    tree = _lsblk()
+    if tree is None:
         return []
     out = []
-    for disk in tree.get('blockdevices', []):
+    for disk in tree:
         if disk.get('type') != 'disk':
             continue
-        removable = bool(disk.get('rm')) or disk.get('tran') == 'usb'
+        removable = _on(disk.get('rm')) or disk.get('tran') == 'usb'
         if not removable:
             continue
         def _vol(p):
@@ -212,7 +301,7 @@ def _linux_sticks():
                     'called': p.get('fsver') or p.get('fstype') or '',
                     'bytes': int(p.get('fssize') or 0),
                     'free': int(p.get('fsavail') or 0),
-                    'mount': p.get('mountpoint') or ''}
+                    'mount': p.get('mountpoint') or '', 'uuid': p.get('uuid') or ''}
 
         volumes = [_vol(p) for p in disk.get('children', []) or []]
         if not volumes and disk.get('fstype'):     # formatted with no table
@@ -223,6 +312,8 @@ def _linux_sticks():
             'bytes': int(disk.get('size') or 0),
             'bus': disk.get('tran') or '',
             'removable': removable,
+            'marks': [disk.get('model'), disk.get('size'), disk.get('serial')]
+                     + [v['uuid'] for v in volumes],
             'scheme': disk.get('pttype') or '',
             'volumes': volumes,
             'mounted': [v['mount'] for v in volumes if v['mount']],
@@ -239,10 +330,11 @@ def _windows_sticks():
               "-ErrorAction SilentlyContinue; "
               "[pscustomobject]@{ name = $vol.FileSystemLabel; "
               "fs = $vol.FileSystem; called = $vol.FileSystem; "
-              "bytes = $vol.Size; free = $vol.SizeRemaining; "
+              "bytes = $vol.Size; free = $vol.SizeRemaining; uuid = $vol.UniqueId; "
               "mount = \"$($_.DriveLetter):\\\" } }); "
               "[pscustomobject]@{ device = \"$($d.Number)\"; "
               "name = $d.FriendlyName; bytes = $d.Size; bus = 'USB'; "
+              "marks = @($d.SerialNumber, $d.UniqueId); "
               "scheme = \"$($d.PartitionStyle)\"; "
               "volumes = $v } }); "
               # @() because one disk serialises as an object and two as a list,
@@ -265,7 +357,7 @@ def _windows_sticks():
                     'called': v.get('called') or '',
                     'bytes': int(v.get('bytes') or 0),
                     'free': int(v.get('free') or 0),
-                    'mount': v.get('mount') or ''}
+                    'mount': v.get('mount') or '', 'uuid': v.get('uuid') or ''}
                    for v in (disk.get('volumes') or [])]
         out.append({
             'device': str(disk.get('device')),
@@ -273,6 +365,8 @@ def _windows_sticks():
             'bytes': int(disk.get('bytes') or 0),
             'bus': 'USB',
             'removable': True,
+            'marks': [disk.get('name'), disk.get('bytes')] + list(disk.get('marks') or [])
+                     + [v['uuid'] for v in volumes],
             'scheme': disk.get('scheme') or '',
             'volumes': volumes,
             'mounted': [v['mount'] for v in volumes if v['mount']],
@@ -355,26 +449,50 @@ def sticks():
             _windows_sticks if sys.platform.startswith('win') else None)
     if finder is None:
         return []
-    booted = _booted_from()
+    booted = _booted_disks()
+    if booted is None:
+        # it could not be told which disk this computer is running from, so
+        # there is none that is known not to be it
+        return []
     out = []
     for stick in finder():
-        if booted and stick['device'] == booted:
+        if stick['device'] in booted:
             continue
         stick['size'] = _sizeof(stick['bytes'])
+        stick['key'] = _key(stick)
+        stick.pop('marks', None)         # serial numbers: they stay here
         stick['ready'], stick['write_to'], stick['why'] = verdict(stick)
         stick['fat'], stick['exfat'], stick['offline_why'] = offline_volumes(stick)
         out.append(stick)
     return sorted(out, key=lambda s: s['device'])
 
 
-def offered(device):
+def _key(stick):
+    """One word for which disk this is, whatever it is called at the moment."""
+    said = '|'.join(str(m or '') for m in [stick['bytes']] + list(stick.get('marks') or []))
+    return hashlib.sha256(said.encode('utf-8', 'replace')).hexdigest()[:24]
+
+
+def offered(device, key=None):
     """The stick by that name, but only if it was in the list.
 
     Read again rather than remembered: between somebody being shown a list and
-    pressing the button, a stick can be pulled out and another put in."""
+    pressing the button, a stick can be pulled out and another put in. And read
+    by what it is: the one put in gets the name of the one pulled out, so a name
+    that still answers proves nothing. key is the one the list gave."""
     asked = (device or '').strip().removeprefix('/dev/')
     for stick in sticks():
         if stick['device'] == asked:
+            return stick if key in (None, stick['key']) else None
+    return None
+
+
+def holding(volume, key):
+    """The listed stick a mounted volume is on, if it is the one key names."""
+    for stick in sticks():
+        if stick['key'] == key and any(
+                m and os.path.normpath(m) == os.path.normpath(str(volume))
+                for m in stick['mounted']):
             return stick
     return None
 
@@ -392,17 +510,10 @@ def place(volume, efi=None, recovery=None):
     written = []
 
     if efi:
-        source = Path(efi).expanduser()
-        if source.name.upper() != 'EFI' and (source / 'EFI').is_dir():
-            source = source / 'EFI'          # somebody named the folder above it
-        if not (source / 'BOOT' / 'BOOTx64.efi').exists():
-            return [], (f'{source} has no BOOT/BOOTx64.efi in it, so it is not '
-                        'an EFI folder OpenCore would boot')
-        target = root / 'EFI'
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(source, target)
-        written.append(('EFI', sum(f.stat().st_size for f in target.rglob('*')
+        complaint = swapin.place_efi(efi, root)
+        if complaint:
+            return [], complaint
+        written.append(('EFI', sum(f.stat().st_size for f in (root / 'EFI').rglob('*')
                                    if f.is_file())))
 
     if recovery:
@@ -413,9 +524,14 @@ def place(volume, efi=None, recovery=None):
             return written, (f'{source} holds no BaseSystem, so there is no '
                              'installer here to copy')
         target = root / RECOVERY
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(source, target)
+        if swapin.same(source, target):
+            return written, (f'{source} is the recovery already on that volume, so '
+                             'there is nothing to copy')
+        try:
+            swapin.copy(source, target)
+        except OSError as exc:
+            return written, (f'the recovery could not be copied ({exc}); the one that '
+                             'was there, if any, is as it was')
         written.append((RECOVERY, sum(f.stat().st_size for f in target.rglob('*')
                                       if f.is_file())))
 
@@ -450,8 +566,17 @@ def offline_volumes(stick):
     Either mount is None when the stick does not have it yet, and why says
     what is missing - the same answer whichever system did the formatting."""
     volumes = stick.get('volumes', [])
-    fat = [v for v in volumes if (v.get('fs') or '').lower() in FAT and v.get('mount')]
-    big = [v for v in volumes if (v.get('fs') or '').lower() in EXFAT and v.get('mount')]
+    # as verdict() does: a helper partition is FAT too. Rufus leaves a 1 MB FAT12
+    # one beside an ExFAT one and Ventoy a 32 MB one, which is this layout in
+    # everything but that the recovery and the EFI do not fit - and theirs is
+    # the loader that would be replaced
+    least = _offline_rules()['fat32_mb'] * 10 ** 6 * 0.8
+    fat = [v for v in volumes if (v.get('fs') or '').lower() in FAT and v.get('mount')
+           and not any(k in (v.get('called') or '').upper() for k in ('FAT12', 'FAT16'))
+           and (v.get('bytes') or 0) >= least]
+    # by its name too: what is typed in recovery is /Volumes/UNPLUGGED/install.sh
+    big = [v for v in volumes if (v.get('fs') or '').lower() in EXFAT and v.get('mount')
+           and (v.get('name') or '').upper() == OFFLINE[1]]
     fat_at = max(fat, key=lambda v: v.get('free') or 0)['mount'] if fat else None
     big_at = max(big, key=lambda v: v.get('free') or 0)['mount'] if big else None
     if fat_at and big_at:
@@ -462,7 +587,7 @@ def offline_volumes(stick):
     return fat_at, big_at, f'it needs {missing}; erase it for an offline install'
 
 
-def prepare(device, label='USB', offline=False):
+def prepare(device, key, label='USB', offline=False):
     """Erase a stick under GPT. Returns (mount, complaint).
 
     One FAT32 partition, or with offline=True the two UnPlugged wants: about a
@@ -470,33 +595,46 @@ def prepare(device, label='USB', offline=False):
     installer. For offline the mount returned is the list of both.
 
     This destroys what is on it. The device has to be one `sticks()` offered at
-    the moment this runs; nothing else is accepted, and the caller having asked
-    a minute ago is not enough."""
+    the moment this runs, and the same one: key is what the list gave for it. A
+    minute ago is not enough, and neither is the name."""
+    if not key:
+        return None, 'which disk this is was not said, so nothing will be erased'
     stick = offered(device)
     if stick is None:
         return None, (f'{device} is not one of the removable disks this can '
                       'write to, so it will not be erased')
+    if stick['key'] != key:
+        return None, (f"{device} is now {stick['name']}, {stick['size']} - not the disk "
+                      'that was chosen. Nothing was erased; look at the list again')
     if offline:
         return _prepare_offline(stick)
 
     if sys.platform == 'darwin':
         done = _run('diskutil', 'eraseDisk', 'MS-DOS', label, 'GPT',
-                    f'/dev/{stick["device"]}')
+                    f'/dev/{stick["device"]}', seconds=900)
         if done is None or done.returncode != 0:
             return None, _said(done)
-        return _macos_mounts(stick['device'])[:1] or [None], None
+        return _mounted_soon(stick['device'])[:1], None
     if sys.platform.startswith('linux'):
         return None, ('erasing a disk needs root on Linux, and this does not ask '
                       f'for it. Run: sudo sgdisk --zap-all /dev/{stick["device"]} '
                       f'&& sudo sgdisk -n 1:0:0 -t 1:0700 /dev/{stick["device"]} '
-                      f'&& sudo mkfs.vfat -F 32 -n {label} /dev/{stick["device"]}1')
+                      f'&& sudo mkfs.vfat -F 32 -n {label} /dev/{_part(stick["device"], 1)}')
     if sys.platform.startswith('win'):
         return None, ('erasing a disk needs an administrator on Windows, and '
                       'this is not running as one. Open diskpart as '
                       f'administrator: select disk {stick["device"]}, clean, '
-                      'convert gpt, create partition primary, '
-                      f'format fs=fat32 quick label={label}, assign')
+                      'convert gpt, create partition primary'
+                      # Windows formats FAT32 up to 32 GB and refuses above it,
+                      # after clean has already emptied the disk
+                      + (' size=30000, ' if stick['bytes'] > 32 * 10 ** 9 else ', ')
+                      + f'format fs=fat32 quick label={label}, assign')
     return None, f'no way to erase a disk on {sys.platform}'
+
+
+def _part(device, n):
+    """sdb1, but mmcblk0p1: a name that ends in a digit takes a p."""
+    return f'{device}p{n}' if device[-1:].isdigit() else f'{device}{n}'
 
 
 def _prepare_offline(stick):
@@ -513,16 +651,16 @@ def _prepare_offline(stick):
     dev = stick['device']
     if sys.platform == 'darwin':
         done = _run('diskutil', 'partitionDisk', f'/dev/{dev}', 'GPT',
-                    'MS-DOS', small, f'{fat_mb}M', 'ExFAT', big, 'R')
+                    'MS-DOS', small, f'{fat_mb}M', 'ExFAT', big, 'R', seconds=900)
         if done is None or done.returncode != 0:
             return None, _said(done)
-        return _macos_mounts(dev) or None, None
+        return _mounted_soon(dev, 2), None
     if sys.platform.startswith('linux'):
         return None, ('erasing a disk needs root on Linux, and this does not ask '
                       f'for it. Run: sudo sgdisk --zap-all /dev/{dev} '
                       f'&& sudo sgdisk -n 1:0:+{fat_mb}M -t 1:0700 -n 2:0:0 -t 2:0700 /dev/{dev} '
-                      f'&& sudo mkfs.vfat -F 32 -n {small} /dev/{dev}1 '
-                      f'&& sudo mkfs.exfat -c 128K -L {big} /dev/{dev}2')
+                      f'&& sudo mkfs.vfat -F 32 -n {small} /dev/{_part(dev, 1)} '
+                      f'&& sudo mkfs.exfat -c 128K -L {big} /dev/{_part(dev, 2)}')
     if sys.platform.startswith('win'):
         return None, ('erasing a disk needs an administrator on Windows, and '
                       'this is not running as one. Open diskpart as '
@@ -554,11 +692,7 @@ def asked():
         return (got is not None and got.returncode == 0,
                 'diskutil did not answer')
     if sys.platform.startswith('linux'):
-        got = _run('lsblk', '-J', '-b', '-o', LSBLK_FULL)
-        if not got or got.returncode != 0:
-            got = _run('lsblk', '-J', '-b', '-o', LSBLK_PLAIN)
-        return (got is not None and got.returncode == 0,
-                'lsblk did not answer')
+        return _lsblk() is not None, 'lsblk did not answer'
     if sys.platform.startswith('win'):
         got = _run('powershell', '-NoProfile', '-Command',
                    'ConvertTo-Json -InputObject @(Get-Disk | Select-Object Number)')
@@ -574,13 +708,17 @@ def document():
     on this system, so a window can grey a button out instead of offering one
     that always fails."""
     answered, why = asked()
+    booted = _booted_disks()
+    if answered and booted is None:
+        answered, why = False, ('which disk this computer is running from could not '
+                                'be told, so none is offered')
     return {
         't': 'sticks',
         'platform': sys.platform,
         # so that "none plugged in" and "could not ask" read differently
         'asked': answered,
         'trouble': '' if answered else why,
-        'booted': _booted_from(),
+        'booted': ', '.join(sorted(booted)) if booted else None,
         'erasable': sys.platform == 'darwin',
         'recovery': RECOVERY,
         'sticks': sticks(),
@@ -605,10 +743,19 @@ def main(argv=None):
                          'full installer, the layout UnPlugged needs')
     ap.add_argument('--yes', action='store_true',
                     help='answer the erase confirmation, for scripting')
+    ap.add_argument('--key', help='which disk it is, as --list and the window give it')
     a = ap.parse_args(argv)
 
     if a.prepare:
-        stick = offered(a.prepare)
+        if a.yes and not a.key:
+            print(f'{YELLOW}--yes needs --key: without a question asked, the key is what '
+                  f'says this is the disk that was meant{RESET}')
+            return 1
+        stick = offered(a.prepare, a.key)
+        if stick is None and a.key and offered(a.prepare):
+            print(f'{YELLOW}{a.prepare} is another disk now, not the one that was '
+                  f'chosen. Nothing was erased{RESET}')
+            return 1
         if stick is None:
             print(f'{YELLOW}{a.prepare} is not one of the removable disks this '
                   f'can write to{RESET}')
@@ -625,16 +772,20 @@ def main(argv=None):
             if typed != stick['device']:
                 print(f'{DIM}  nothing was erased{RESET}')
                 return 1
-        mount, complaint = prepare(stick['device'], offline=a.offline)
+        mount, complaint = prepare(stick['device'], stick['key'], offline=a.offline)
         if complaint:
             print(f'{YELLOW}  {complaint}{RESET}')
             return 1
-        shown = ', '.join(mount) if isinstance(mount, list) else mount
+        shown = ', '.join(m for m in mount or [] if m)
         print(f'{GREEN}  erased and formatted{RESET}'
               + (f', mounted at {shown}' if shown else ''))
         return 0
 
     if a.place:
+        if a.key and not holding(a.place, a.key):
+            print(f'{YELLOW}{a.place} is not on the stick that was chosen any more. '
+                  f'Nothing was copied; look at the list again{RESET}')
+            return 1
         written, complaint = place(a.place, a.efi, a.recovery)
         if complaint:
             print(f'{YELLOW}{complaint}{RESET}')
@@ -661,6 +812,7 @@ def main(argv=None):
         print(f"  {stick['device']:10} {stick['name'][:28]:30} {stick['size']:>10}"
               f"  {mark}")
         print(f"{DIM}             {stick['why']}{RESET}")
+        print(f"{DIM}             key {stick['key']}{RESET}")
         if stick['write_to']:
             print(f"{DIM}             write to {stick['write_to']}{RESET}")
     print(f'{DIM}\n  The disk this computer booted from is not in this list, and '

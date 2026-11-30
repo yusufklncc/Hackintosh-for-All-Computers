@@ -243,7 +243,7 @@ public partial class StickView : UserControl
             if (line.Trim().Length == 0) return;
             said.Add(line.TrimEnd());
             ResultText.Text = string.Join("\n", said.TakeLast(8));
-        }, Bound, "--usb-place", stick.Where, "--out", _efi,
+        }, Bound, "--usb-place", stick.Where, "--usb-key", stick.Key, "--out", _efi,
            "--recovery-from", _recovery);
         Copy.IsEnabled = true;
 
@@ -274,8 +274,8 @@ public partial class StickView : UserControl
             said.Add(line.TrimEnd());
             ResultText.Text = string.Join("\n", said.TakeLast(8));
         }, Bound, EraseOffline.IsChecked == true
-                ? new[] { "--usb-prepare", stick.Device, "--offline-layout" }
-                : new[] { "--usb-prepare", stick.Device });
+                ? new[] { "--usb-prepare", stick.Device, "--usb-key", stick.Key, "--offline-layout" }
+                : new[] { "--usb-prepare", stick.Device, "--usb-key", stick.Key });
 
         if (code != 0)
         {
@@ -325,16 +325,18 @@ public partial class StickView : UserControl
     }
 
     /// <summary>Copy the EFI folder onto the selected stick. True when it was.</summary>
-    public async Task<bool> PlaceEfi()
+    /// <remarks>The stick the work was started for, and not the one selected
+    /// now: the list stays live through a download of minutes.</remarks>
+    public async Task<bool> PlaceEfi(Stick stick)
     {
-        if (Selected is not { } stick || stick.Where.Length == 0) return false;
+        if (stick.Where.Length == 0) return false;
         var engine = Builder.Find(out var missing);
         if (engine is null) { Show("No engine", missing, null); return false; }
         var said = new List<string>();
         var (complaint, code) = await Builder.Stream(engine, line =>
         {
             if (line.Trim().Length > 0) said.Add(line.TrimEnd());
-        }, Bound, "--usb-place", stick.Where, "--out", _efi);
+        }, Bound, "--usb-place", stick.Where, "--usb-key", stick.Key, "--out", _efi);
         if (code != 0)
             Show("The EFI was not copied",
                  complaint is { Length: > 0 } ? complaint : string.Join("\n", said), null);

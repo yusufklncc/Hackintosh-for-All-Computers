@@ -260,8 +260,8 @@ public partial class MediaView : UserControl
     async Task RunRecovery(Stick stick)
     {
         // the recovery pane draws its own progress; it is visible above
-        if (!await Recovery.FetchTo(stick.Where)) return;
-        if (!await Stick.PlaceEfi()) return;
+        if (!await Recovery.FetchTo(stick)) return;
+        if (!await Stick.PlaceEfi(stick)) return;
         StickMade?.Invoke();
         Stick.Say($"{stick.Name} is ready",
                   $"{Recovery.Selected!.Titled} and the EFI are on {stick.Where}.",
@@ -283,7 +283,7 @@ public partial class MediaView : UserControl
             Stick.Say($"Putting {choice.Titled} on {stick.Name}…",
                       string.Join("\n", said.TakeLast(8)), null);
         }, Long, "--usb-offline", choice.Build, "--usb-fat", stick.Fat!,
-           "--usb-exfat", stick.Exfat!, "--out", Stick.Efi);
+           "--usb-exfat", stick.Exfat!, "--usb-key", stick.Key, "--out", Stick.Efi);
         if (code != 0)
         {
             Stick.Say("The stick is not finished",

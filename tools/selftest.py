@@ -2950,7 +2950,7 @@ def the_stick_it_writes_to():
         if any(s['device'] == made_up.removeprefix('/dev/')
                for s in document['sticks']):
             continue
-        mount, complaint = stick.prepare(made_up)
+        mount, complaint = stick.prepare(made_up, 'a key')
         check(f'{made_up} is refused, not erased', mount is None and complaint,
               complaint)
 
@@ -3025,6 +3025,547 @@ def the_stick_it_writes_to():
     pass_ = Path('gui/App.axaml.cs').read_text()
     check('the unattended pass lists and erases nothing',
           'ListSticks' in pass_ and 'usb-prepare' not in pass_)
+
+
+def what_it_may_destroy():
+    """Every place that deletes, overwrites or erases, run against what it must not.
+
+    All of it with stand-ins: subprocess is replaced before anything is asked,
+    and the folders are temporary. What these check was all true of v1.0.8, and
+    the checks there looked for words in the source."""
+    import types
+    import plistlib as pl
+    import build
+    import installer
+    import stick
+    import swapin
+
+    def efi(root, who, name='EFI'):
+        for n in ('BOOT/BOOTx64.efi', 'OC/config.plist'):
+            f = Path(root) / name / n
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(who)
+        return Path(root) / name
+
+    def tree(p):
+        return {str(f.relative_to(p)): f.read_text() for f in sorted(Path(p).rglob('*')) if f.is_file()}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        src = efi(tmp / 'src', 'new')
+        # --- the stick
+        vol = tmp / 'windows'
+        (vol / 'EFI/Microsoft/Boot').mkdir(parents=True)
+        (vol / 'EFI/Microsoft/Boot/bootmgfw.efi').write_text('windows')
+        before = tree(vol)
+        written, why = stick.place(vol, efi=src)
+        check('a volume with another system\'s boot files is refused, and left whole',
+              not written and 'Microsoft' in why and tree(vol) == before, why)
+        vol = tmp / 'self'
+        own = efi(vol, 'mine')
+        before = tree(vol)
+        for named in (own, vol):
+            written, why = stick.place(vol, efi=named)
+            check('the EFI already on the stick, chosen as the source, is still there after',
+                  not written and why and tree(vol) == before, why)
+        vol = tmp / 'full'
+        efi(vol, 'old')
+        before, real = tree(vol), swapin.shutil.copytree
+
+        def half(a, b, *_a, **_k):
+            (Path(b) / 'BOOT').mkdir(parents=True)
+            (Path(b) / 'BOOT/BOOTx64.efi').write_text('new')
+            raise OSError(28, 'No space left on device')
+        swapin.shutil.copytree = half
+        try:
+            written, why = stick.place(vol, efi=src)
+        finally:
+            swapin.shutil.copytree = real
+        check('a copy that stops half way leaves the EFI that was there, and says so',
+              not written and 'as it was' in why and tree(vol) == before, why)
+        written, why = stick.place(vol, efi=src)
+        check('  and one that does not replaces it, and leaves nothing beside it',
+              not why and set(tree(vol).values()) == {'new'}
+              and [p.name for p in vol.iterdir()] == ['EFI'], (why, list(vol.iterdir())))
+        renamed = os.rename
+
+        def stuck(a, b):
+            if Path(b).name == 'EFI' and '.new' in Path(a).name:
+                raise OSError(5, 'Input/output error')
+            return renamed(a, b)
+        efi(vol, 'mine again')
+        before = tree(vol)
+        swapin.os.rename = stuck
+        try:
+            written, why = stick.place(vol, efi=src)
+        finally:
+            swapin.os.rename = renamed
+        check('  and a stick that fails at the swap itself has the old one put back',
+              why and tree(vol) == before, (why, tree(vol)))
+
+        # --- the build
+        esp = tmp / 'esp'
+        for n in ('EFI/Microsoft/Boot/bootmgfw.efi', 'EFI/ubuntu/grubx64.efi'):
+            (esp / n).parent.mkdir(parents=True, exist_ok=True)
+            (esp / n).write_text('theirs')
+        args = ['--platform', 'laptop', '--cpu', 'kaby-lake', '--no-validate']
+        import contextlib
+        import io
+
+        def built(out):
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                rc = build.main(args + ['--out', str(out)])
+            return rc, said.getvalue()
+        before = tree(esp)
+        rc, said = built(esp / 'EFI')
+        check('a build into an EFI partition with other systems on it is refused',
+              rc and tree(esp) == before and 'Microsoft' in said and 'ubuntu' in said, said[-200:])
+        docs = tmp / 'Documents'
+        docs.mkdir()
+        (docs / 'thesis.docx').write_text('three years')
+        rc, said = built(docs)
+        check('  and into a folder of somebody\'s', rc and tree(docs) == {'thesis.docx': 'three years'}, said[-200:])
+        out = tmp / 'mine' / 'EFI'
+        rc, said = built(out)
+        check('  and one into a new folder is made', not rc and (out / 'OC/config.plist').exists(), said[-300:])
+        (out / 'OC/Kexts/Mine.kext').mkdir()
+        (out / 'OC/Kexts/Mine.kext/x').write_text('by hand')
+        rc, said = built(out)
+        kept = out.with_name('EFI-previous')
+        check('  and a second keeps the first, with what was added to it, and names where',
+              not rc and (kept / 'OC/Kexts/Mine.kext/x').exists() and str(kept) in said
+              and not (out / 'OC/Kexts/Mine.kext').exists(), said[-300:])
+        rc, said = built(out)
+        check('  and a third keeps one, not two', not rc and sorted(
+            p.name for p in out.parent.iterdir()) == ['EFI', 'EFI-previous'], list(out.parent.iterdir()))
+        (kept / 'notes.txt').write_text('a person put this here')
+        rc, said = built(out)
+        check('  and does not delete the kept one once it holds something else',
+              not rc and (kept / 'notes.txt').exists() and out.with_name('EFI-previous-2').is_dir(),
+              list(out.parent.iterdir()))
+        copy_payload = build.copy_payload
+
+        def broken(*_a, **_k):
+            raise OSError(28, 'No space left on device')
+        before = sorted(str(p.relative_to(out)) for p in out.rglob('*'))
+        build.copy_payload = broken
+        try:
+            rc, said = built(out)
+        finally:
+            build.copy_payload = copy_payload
+        check('  and a disk that fills up leaves the EFI that was there',
+              rc and 'as it was' in said
+              and sorted(str(p.relative_to(out)) for p in out.rglob('*')) == before, said[-200:])
+        if hasattr(os, 'symlink') and os.name != 'nt':
+            (tmp / 'link').symlink_to(docs)
+            rc, said = built(tmp / 'link')
+            check('  and a link is not followed', rc and (docs / 'thesis.docx').exists(), said[-200:])
+
+        # --- the image builder: two volumes of one name
+        saved = installer._run
+        mine, image = tmp / 'Volumes/EFI', tmp / 'Volumes/EFI 1'
+        efi(mine, 'the running system')
+        image.mkdir(parents=True)
+        mounts = {'/dev/disk9s1': (image, 'disk9'), '/dev/disk9s2': (tmp / 'Volumes/USB 1', 'disk9'),
+                  '/dev/disk8s1': (mine, 'disk0')}
+
+        def answer(*c, **_k):
+            if c[:3] == ('diskutil', 'info', '-plist') and c[3] in mounts:
+                where, disk = mounts[c[3]]
+                return types.SimpleNamespace(returncode=0, stderr='', stdout=pl.dumps(
+                    {'MountPoint': str(where), 'ParentWholeDisk': disk}).decode())
+            return types.SimpleNamespace(returncode=1, stdout='', stderr='')
+        installer._run = answer
+        try:
+            before = tree(mine)
+            why = installer.place_efi(src, '/dev/disk9')
+            check('the image gets the EFI, and the EFI partition the Mac runs from keeps its own',
+                  why is None and set(tree(image).values()) == {'new'} and tree(mine) == before, why)
+            check('  and a partition that is on another disk is not it',
+                  installer.mount_of('/dev/disk8', 1) is None)
+        finally:
+            installer._run = saved
+        was = installer.creator
+        installer.creator = lambda app: Path(app) / 'createinstallmedia'
+        app = tmp / 'An $(touch PWNED) App'
+        app.mkdir()
+        (app / 'createinstallmedia').write_text('#!/bin/sh\necho "$@" > "$0.ran"\n')
+        (app / 'createinstallmedia').chmod(0o755)
+        try:
+            script = installer.privileged(app, '/dev/disk9', legacy=False, volume='/Volumes/USB 1')
+        finally:
+            installer.creator = was
+        check('the script that runs as root has no volume in it by name alone',
+              "VOLUME='/Volumes/USB 1'" in script and '/Volumes/USB ' not in script.replace("'/Volumes/USB 1'", ''))
+        if os.name != 'nt':
+            for on, runs in (('disk9', True), ('disk0', False), ('', False)):
+                bins = tmp / f'bin{on}'
+                bins.mkdir()
+                (bins / 'diskutil').write_text(f'#!/bin/sh\necho "   Part of Whole:            {on}"\n')
+                (bins / 'diskutil').chmod(0o755)
+                ran = app / 'createinstallmedia.ran'
+                ran.unlink(missing_ok=True)
+                r = subprocess.run(['/bin/sh', '-c', script], capture_output=True, text=True, cwd=tmp,
+                                   env=dict(os.environ, PATH=f'{bins}:/usr/bin:/bin'))
+                check(f'  and it erases nothing when the volume is on {on or "no disk"!r}' if not runs else
+                      '  and it goes on when the volume is on the disk made for it',
+                      ran.exists() is runs and (r.returncode == 0) is runs, (r.returncode, r.stderr))
+            check('  and nothing in a path is run', not (tmp / 'PWNED').exists())
+
+    # --- which disk
+    saved = (stick._run, stick.sys.platform, stick.time.sleep)
+    calls = []
+
+    def ok(text=''):
+        return types.SimpleNamespace(returncode=0, stdout=text, stderr='')
+
+    def mac(disks, root):
+        def run(*c, **_k):
+            calls.append(c)
+            if c[:3] == ('diskutil', 'list', '-plist'):
+                if c[3:4] == ('external',):
+                    return ok(pl.dumps({'WholeDisks': list(disks)}).decode())
+                return ok(pl.dumps({'AllDisksAndPartitions': []}).decode())
+            if c[:3] == ('diskutil', 'info', '-plist'):
+                if c[3] == '/':
+                    return ok(pl.dumps(root).decode()) if root else types.SimpleNamespace(returncode=1, stdout='', stderr='')
+                about = disks.get(c[3].removeprefix('/dev/'))
+                return ok(pl.dumps(about).decode())
+            return ok()
+        return run
+
+    def usb(name, size, **more):
+        return dict({'Internal': False, 'MediaName': name, 'TotalSize': size, 'BusProtocol': 'USB',
+                     'RemovableMediaOrExternalDevice': True}, **more)
+    inside = {'ParentWholeDisk': 'disk3', 'APFSPhysicalStores': [{'APFSPhysicalStore': 'disk0s2'}]}
+    try:
+        stick.sys.platform = 'darwin'
+        stick.time.sleep = lambda _s: None
+        disks = {'disk4': usb('SanDisk Cruzer', 16 * 10 ** 9)}
+        stick._run = mac(disks, inside)
+        shown = stick.sticks()[0]
+        check('the list says which disk it means by more than its name, and no serial number',
+              shown['key'] and 'marks' not in shown, shown)
+        disks['disk4'] = usb('WD Elements Backup', 2 * 10 ** 12)
+        calls.clear()
+        mount, why = stick.prepare('disk4', shown['key'])
+        erased = [c for c in calls if 'eraseDisk' in c or 'partitionDisk' in c]
+        check('a disk put in where the chosen one was, under its name, is not erased',
+              mount is None and not erased and 'WD Elements' in why, (why, erased))
+        import contextlib
+        import io
+        for argv in (['--prepare', 'disk4', '--yes', '--key', shown['key']],
+                     ['--prepare', 'disk4', '--yes', '--key', ''], ['--prepare', 'disk4', '--yes']):
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = stick.main(argv)
+            check(f'  nor with {" ".join(argv[2:])[:12]}...',
+                  rc and not [c for c in calls if 'eraseDisk' in c], calls)
+        mount, why = stick.prepare('disk4', stick.sticks()[0]['key'])
+        check('  and the disk that was chosen is', why is None and [c for c in calls if 'eraseDisk' in c], why)
+        check('  without a mount to name, which is not an error', mount == [], mount)
+        twin = {'disk4': usb('SanDisk', 16 * 10 ** 9, DeviceTreePath='IODeviceTree:/port1', DiskUUID='A')}
+        stick._run = mac(twin, inside)
+        key = stick.sticks()[0]['key']
+        twin['disk4'] = usb('SanDisk', 16 * 10 ** 9, DeviceTreePath='IODeviceTree:/port1', DiskUUID='B')
+        check('  nor its twin, of one make and size and in one port', stick.prepare('disk4', key)[0] is None)
+        stick._run = mac({'disk4': usb('Samsung T7', 10 ** 12)},
+                         {'ParentWholeDisk': 'disk5', 'APFSPhysicalStores': [{'APFSPhysicalStore': 'disk4s2'}]})
+        check('a Mac started from an external APFS disk is not offered that disk', stick.sticks() == [])
+        stick._run = mac({'disk4': usb('SanDisk', 16 * 10 ** 9)}, None)
+        check('when it cannot be told what it started from, nothing is offered', stick.sticks() == [])
+        check('  and the window is told why', stick.document()['asked'] is False
+              and 'running from' in stick.document()['trouble'])
+        for name, more in (('a Thunderbolt RAID', {'BusProtocol': 'Thunderbolt'}),
+                           ('a disk that is not removable', {'RemovableMediaOrExternalDevice': False}),
+                           ('an internal one', {'Internal': True}),
+                           ('a disk image', {'BusProtocol': 'Disk Image'})):
+            stick._run = mac({'disk6': usb('X', 10 ** 12, **more)}, inside)
+            check(f'{name} is not a stick', stick.sticks() == [], stick.sticks())
+
+        stick.sys.platform = 'linux'
+
+        def linux(tree_, source='/dev/nvme0n1p2', under='nvme0n1p2 part\nnvme0n1 disk\n'):
+            def run(*c, **_k):
+                if c[0] == 'lsblk' and '-J' in c:
+                    return ok(json.dumps({'blockdevices': tree_}))
+                if c[0] == 'findmnt':
+                    return ok(source + '\n')
+                # as lsblk is: a name with a subvolume on it is not a device
+                if c[0] == 'lsblk' and '-s' in c and '[' not in c[-1]:
+                    return ok(under)
+                return types.SimpleNamespace(returncode=1, stdout='', stderr='')
+            return run
+
+        def disk(name, mounts=(), **more):
+            return dict({'name': name, 'size': '500107862016', 'rm': False, 'tran': 'usb', 'model': 'M', 'type': 'disk',
+                         'children': [{'name': name + '1', 'type': 'part', 'mountpoint': m, 'fstype': 'ext4',
+                                       'children': []} for m in mounts]}, **more)
+        stick._run = linux([disk('sda', rm='0', tran='sata')])
+        check('lsblk\'s "0" is no, so an internal disk is not removable', stick.sticks() == [], stick.sticks())
+        stick._run = linux([disk('sdb', rm='1', tran='usb')])
+        check('  and its "1" is yes', [x['device'] for x in stick.sticks()] == ['sdb'])
+        lvm = disk('sdb')
+        lvm['children'] = [{'name': 'sdb3', 'type': 'part', 'mountpoint': None, 'children': [
+            {'name': 'luks', 'type': 'crypt', 'mountpoint': None, 'children': [
+                {'name': 'vg-root', 'type': 'lvm', 'mountpoint': '/', 'children': []}]}]}]
+        for what, tree_, source, under in (
+                ('btrfs, where the source has a subvolume in it', [disk('sdb')], '/dev/sdb2[/root]', 'sdb2 part\nsdb disk\n'),
+                ('LVM on LUKS', [lvm], '/dev/mapper/vg-root', 'vg-root lvm\nluks crypt\nsdb3 part\nsdb disk\n'),
+                ('LVM on LUKS, seen only in the tree', [lvm], 'overlay', ''),
+                ('a live USB', [disk('sdb', ['/run/live/medium'])], 'overlay', ''),
+                ('a live USB of another kind', [disk('sdb', ['/cdrom'])], '/cow', ''),
+                ('a disk with the swap in use', [disk('sdb', ['[SWAP]'])], 'overlay', '')):
+            stick._run = linux(tree_, source, under)
+            check(f'Linux running from {what} is not offered that disk', stick.sticks() == [], stick.sticks())
+        stick._run = linux([disk('sdb'), disk('nvme0n1', ['/'], tran='nvme')])
+        got = [x['device'] for x in stick.sticks()]
+        check('  and the stick beside it is', got == ['sdb'], got)
+        stick._run = linux([disk('mmcblk0', rm=True, tran=None)])
+        key = stick.sticks()[0]['key']
+        check('a card reader\'s partitions are named as they are',
+              '/dev/mmcblk0p1' in stick.prepare('mmcblk0', key)[1])
+        rufus = {'volumes': [{'fs': 'msdos', 'called': 'MS-DOS FAT12', 'mount': '/V/RUFUS', 'free': 26000, 'bytes': 1048576},
+                             {'name': 'UNPLUGGED', 'fs': 'exfat', 'mount': '/V/data', 'free': 10 ** 10, 'bytes': 10 ** 10}]}
+        ventoy = {'volumes': [{'fs': 'msdos', 'called': 'MS-DOS FAT16', 'mount': '/V/VTOYEFI', 'free': 10 ** 7, 'bytes': 33554432},
+                              {'name': 'UNPLUGGED', 'fs': 'exfat', 'mount': '/V/Ventoy', 'free': 10 ** 10, 'bytes': 10 ** 10}]}
+        small = {'volumes': [dict(ventoy['volumes'][0], called='MS-DOS FAT32'), ventoy['volumes'][1]]}
+        for what, case in (('Rufus', rufus), ('Ventoy', ventoy), ('something with a small FAT32 partition', small)):
+            check(f'a stick {what} made is not laid out for an offline install',
+                  stick.offline_volumes(case)[0] is None, stick.offline_volumes(case))
+    finally:
+        stick._run, stick.sys.platform, stick.time.sleep = saved
+    was = stick.subprocess.run
+    try:
+        def slow(*_a, **_k):
+            raise subprocess.TimeoutExpired('diskutil', 60)
+        stick.subprocess.run = slow
+        said = stick._said(stick._run('diskutil', 'x'))
+        check('a command that did not finish is not one that is not there',
+              'may have started' in said and 'not on this machine' not in said, said)
+        seen = []
+        stick.subprocess.run = lambda c, **k: seen.append((c, k)) or types.SimpleNamespace(returncode=0, stdout='', stderr='')
+        stick._run('powershell', '-NoProfile', '-Command', 'Get-Disk')
+        check('PowerShell is asked to answer in UTF-8, and read as that',
+              'UTF8' in seen[0][0][-1] and seen[0][1]['encoding'] == 'utf-8', seen)
+    finally:
+        stick.subprocess.run = was
+
+
+
+def what_a_person_changed():
+    """Taking a community driver in or out leaves what the person did.
+
+    v1.0.8 made the config again from the built one and lost the ROM it had
+    told them to put in."""
+    import hashlib
+    import io
+    import plistlib as pl
+    import zipfile
+    import acpi
+    import community
+    import recovery
+    import swapin
+    import threeway
+
+    by = {p['name']: p for p in community.projects()}
+
+    def zipped(name, body='x'):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, 'w') as z:
+            z.writestr(f'{name}.kext/Contents/Info.plist', pl.dumps(
+                {'CFBundleExecutable': name, 'CFBundleIdentifier': f'x.{name}'}))
+            z.writestr(f'{name}.kext/Contents/MacOS/{name}', body)
+        return b.getvalue()
+    files = {n: zipped(n) for n in ('AppleIGC', 'IntelSpeedShiftEPP')}
+    picks = {n: dict(by[n], sha256=hashlib.sha256(files[n]).hexdigest(), min_darwin=None, max_darwin=None)
+             for n in files}
+
+    def get(url, accept=None):
+        return next(b for n, b in files.items() if n in url)
+
+    def start(tmp):
+        efi = Path(tmp) / 'EFI'
+        run([sys.executable, 'tools/build.py', '--platform', 'laptop', '--cpu', 'kaby-lake',
+             '--no-validate', '--out', str(efi)])
+        return efi
+
+    def read(efi):
+        return pl.loads((efi / 'OC/config.plist').read_bytes())
+
+    def apply(efi, *names, darwin=25):
+        return community.apply(efi, [picks[n] for n in names], darwin=darwin, say=lambda *_: None,
+                               get=get, cache=Path(efi).parent / 'cache')
+    GUID = community.BOOT_GUID
+
+    def edit(efi):
+        c = read(efi)
+        c['PlatformInfo']['Generic']['ROM'] = bytes.fromhex('a4b1c2d3e4f5')
+        c['NVRAM']['Add'][GUID]['boot-args'] = c['NVRAM']['Add'][GUID]['boot-args'].replace('-v', '').strip() + ' alcid=28'
+        c['Kernel']['Add'].append(dict(c['Kernel']['Add'][0], BundlePath='USBMap.kext', ExecutablePath=''))
+        next(e for e in c['Kernel']['Add'] if e['BundlePath'] == 'WhateverGreen.kext')['Enabled'] = False
+        c['Misc']['Boot']['Timeout'] = 2
+        (efi / 'OC/config.plist').write_bytes(pl.dumps(c, sort_keys=False))
+
+    def edits(efi):
+        c = read(efi)
+        return (c['PlatformInfo']['Generic']['ROM'].hex(), 'alcid=28' in c['NVRAM']['Add'][GUID]['boot-args'].split(),
+                '-v' in c['NVRAM']['Add'][GUID]['boot-args'].split(),
+                'USBMap.kext' in [e['BundlePath'] for e in c['Kernel']['Add']],
+                next(e for e in c['Kernel']['Add'] if e['BundlePath'] == 'WhateverGreen.kext')['Enabled'],
+                c['Misc']['Boot']['Timeout'])
+    theirs = ('a4b1c2d3e4f5', True, False, True, False, 2)
+    with tempfile.TemporaryDirectory() as tmp:
+        efi = start(tmp)
+        plain = (efi / 'OC/config.plist').read_bytes()
+        check('a driver goes in', apply(efi, 'AppleIGC') is None
+              and 'AppleIGC.kext' in [e['BundlePath'] for e in read(efi)['Kernel']['Add']])
+        check('  and out again, and an EFI nobody edited is the built one to the byte',
+              community.remove(efi, ['AppleIGC'], say=lambda *_: None) is None
+              and (efi / 'OC/config.plist').read_bytes() == plain)
+        apply(efi, 'AppleIGC')
+        edit(efi)
+        as_edited = (efi / 'OC/config.plist').read_bytes()
+        said = []
+        why = community.remove(efi, ['AppleIGC'], say=said.append)
+        check('taking one out keeps everything that was changed by hand', why is None and edits(efi) == theirs,
+              (why, edits(efi)))
+        check('  takes out what it had put in', 'AppleIGC.kext' not in
+              [e['BundlePath'] for e in read(efi)['Kernel']['Add']] and not (efi / 'OC/Kexts/AppleIGC.kext').exists())
+        check('  keeps the file as it was, and does not say the EFI is as it was built',
+              (efi / 'OC' / community.EDITED).read_bytes() == as_edited
+              and not any('as it was built' in x for x in said) and any('was kept' in x for x in said), said)
+    with tempfile.TemporaryDirectory() as tmp:
+        efi = start(tmp)
+        apply(efi, 'AppleIGC')
+        edit(efi)
+        check('putting a second one in keeps it too', apply(efi, 'IntelSpeedShiftEPP') is None
+              and edits(efi) == theirs, edits(efi))
+        check('  and both are there', {'AppleIGC.kext', 'IntelSpeedShiftEPP.kext'}
+              <= {e['BundlePath'] for e in read(efi)['Kernel']['Add']})
+        check('  and taking the first out again', community.remove(efi, ['AppleIGC'], say=lambda *_: None) is None
+              and edits(efi) == theirs and 'IntelSpeedShiftEPP.kext' in
+              [e['BundlePath'] for e in read(efi)['Kernel']['Add']], edits(efi))
+        (efi / 'OC/Kexts/IntelSpeedShiftEPP.kext/Contents/MacOS/IntelSpeedShiftEPP').write_text('a newer one, by hand')
+        community.remove(efi, ['IntelSpeedShiftEPP'], say=lambda *_: None)
+        check('a kext that was replaced by hand is moved out and not deleted',
+              (efi / 'OC/Kexts-yours/IntelSpeedShiftEPP.kext/Contents/MacOS/IntelSpeedShiftEPP').read_text()
+              == 'a newer one, by hand' and not (efi / 'OC/Kexts/IntelSpeedShiftEPP.kext').exists())
+    with tempfile.TemporaryDirectory() as tmp:
+        efi = start(tmp)
+        apply(efi, 'AppleIGC')
+        (efi / 'OC/config.plist').write_text('<plist><dict><key>half')
+        for what, why in (('out', community.remove(efi, ['AppleIGC'], say=lambda *_: None)),
+                          ('in', apply(efi, 'IntelSpeedShiftEPP'))):
+            check(f'a config that cannot be read is not written over, taking one {what}',
+                  why and 'cannot be read' in why
+                  and (efi / 'OC/config.plist').read_text() == '<plist><dict><key>half', why)
+    for what in ('in', 'out'):
+        with tempfile.TemporaryDirectory() as tmp:
+            efi = start(tmp)
+            apply(efi, 'AppleIGC')
+            edit(efi)
+            before = {str(f.relative_to(efi)): f.read_bytes() for f in efi.rglob('*') if f.is_file()}
+            dump = community.plistlib.dump
+
+            def full(config, fh, **_k):
+                fh.write(b'<?xml version="1.0"?>')
+                raise OSError(28, 'No space left on device')
+            community.plistlib.dump = full
+            try:
+                why = (community.remove(efi, ['AppleIGC'], say=lambda *_: None) if what == 'out'
+                       else apply(efi, 'IntelSpeedShiftEPP'))
+            finally:
+                community.plistlib.dump = dump
+            after = {str(f.relative_to(efi)): f.read_bytes() for f in efi.rglob('*') if f.is_file()}
+            check(f'a disk that fills up while one is taken {what} changes nothing at all',
+                  why and 'as it was' in why and before == after, (why, set(before) ^ set(after)))
+    only = dict(picks['AppleIGC'], min_darwin=24)
+    with tempfile.TemporaryDirectory() as tmp:
+        efi = start(tmp)
+        plain = (efi / 'OC/config.plist').read_bytes()
+        why = community.apply(efi, [only], darwin=22, say=lambda *_: None, get=get, cache=Path(tmp) / 'c')
+        check('a driver that says which macOS it is for does not go into an older one',
+              why and 'not for this macOS' in why and (efi / 'OC/config.plist').read_bytes() == plain, why)
+        check('  and AirPort_RTW89 says so for Ventura', community.outside(by['AirPort_RTW89'], 22)
+              and not community.outside(by['AirPort_RTW89'], 24) and not community.outside(by['AirPort_RTW89'], None))
+
+    m = threeway.merge
+    check('where only one changed it, that one', m(1, 1, 2) == 2 and m(1, 3, 1) == 3 and m(1, 3, 2) == 3)
+    check('  a key the person deleted stays deleted, and one this program drops goes',
+          m({'a': 1, 'b': 2}, {'a': 1}, {'a': 1, 'b': 2}) == {'a': 1}
+          and m({'a': 1, 'b': 2}, {'a': 1, 'b': 2}, {'a': 1}) == {'a': 1})
+
+    def kext(*names):
+        return [{'BundlePath': n} for n in names]
+    check('  an order the person gave the kexts stays', m(kext('A', 'B'), kext('B', 'A'), kext('A', 'B', 'C'))
+          == kext('B', 'A', 'C') or m(kext('A', 'B'), kext('B', 'A'), kext('A', 'B', 'C')) == kext('B', 'C', 'A'),
+          m(kext('A', 'B'), kext('B', 'A'), kext('A', 'B', 'C')))
+    check('  and one of theirs stays after the one it followed',
+          m(kext('A', 'B'), kext('A', 'X', 'B'), kext('A', 'B', 'C')) == kext('A', 'X', 'B', 'C'))
+    args = lambda b, o, t: m({'boot-args': b}, {'boot-args': o}, {'boot-args': t})['boot-args'].split()
+    check('  boot-args are merged one by one: theirs stay, a driver\'s come and go',
+          args('-v keepsyms=1', 'keepsyms=1 alcid=28', '-v keepsyms=1 -amfipassbeta') == ['keepsyms=1', 'alcid=28', '-amfipassbeta']
+          and args('-v -amfipassbeta', '-v -amfipassbeta alcid=28', '-v') == ['-v', 'alcid=28'],
+          args('-v -amfipassbeta', '-v -amfipassbeta alcid=28', '-v'))
+    check('  a list nothing in it names is the person\'s when they changed it',
+          m([1, 2], [1, 3], [1, 2, 4]) == [1, 3] and m([1, 2], [1, 2], [1, 2, 4]) == [1, 2, 4])
+
+    # what a report carries that is not about the machine
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, head in (('DSDT.aml', b'DSDT'), ('MSDM.aml', b'MSDM'), ('SLIC.aml', b'SLIC'),
+                           ('SSDT1.aml', b'MSDM'), ('msdm.dat', b'\0\0\0\0'), ('SSDT2.aml', b'SSDT')):
+            (Path(tmp) / name).write_bytes(head + b'\0' * 32)
+        acpi.withhold(tmp)
+        left = sorted(p.name for p in Path(tmp).iterdir())
+        check('the Windows key does not leave with the tables, under any name',
+              left == ['DSDT.aml', 'SSDT2.aml'], left)
+        ready, saved = acpi.platform_key, (acpi.available, acpi.prepare, acpi.load)
+
+        class Tool:
+            class SSDT:
+                def __init__(self):
+                    self.u = type('U', (), {})()
+                    self.d = type('D', (), {'dump_tables': staticmethod(self.fill)})()
+
+                @staticmethod
+                def fill(into):
+                    Path(into).mkdir(exist_ok=True)
+                    (Path(into) / 'DSDT.aml').write_bytes(b'DSDT1234')
+                    (Path(into) / 'MSDM.aml').write_bytes(b'MSDM1234')
+                    return into
+        try:
+            acpi.platform_key = lambda: 'linux'
+            acpi.available, acpi.prepare, acpi.load = (lambda: True), (lambda w: w), (lambda w: Tool)
+            out, why = acpi.dump(Path(tmp) / 'work', Path(tmp) / 'ACPI')
+            check('  and the dump itself is what withholds it',
+                  out and [p.name for p in Path(out).iterdir()] == ['DSDT.aml'], (out, why))
+        finally:
+            acpi.platform_key = ready
+            acpi.available, acpi.prepare, acpi.load = saved
+
+    # what a recovery that did not come is said to be
+    load, sys_argv = recovery._load, sys.argv
+
+    def saying(line):
+        def main():
+            print(line)
+            return 1
+        return lambda _t: type('M', (), {'main': staticmethod(main)})
+    try:
+        for line, want, unwanted in (
+                ('ERROR: "HTTP Error 403: Forbidden" when connecting to https://osrecovery.apple.com', 'did not answer', 'chunklist'),
+                ('ERROR: <urlopen error timed out>', 'did not answer', 'chunklist'),
+                ('ERROR: Image verification failed. (Invalid chunk 3)', 'chunklist', 'did not answer')):
+            recovery._load = saying(line)
+            with tempfile.TemporaryDirectory() as tmp:
+                _, why = recovery.fetch({'board': 'Mac-1', 'name': 'X'}, tmp, tool=Path('x'))
+            check(f'a recovery that did not come says why: {line[7:32]}', want in why and unwanted not in why, why)
+    finally:
+        recovery._load, sys.argv = load, sys_argv
+    r = run([sys.executable, 'tools/recovery.py', '--list', '--machine', 'tools/fixtures/thinkpad-e570.json'])
+    check('and the list of them takes a report', r.returncode == 0 and 'Traceback' not in r.stderr, r.stderr[-200:])
+
 
 
 def haswell_cursor_patch():
@@ -3409,6 +3950,35 @@ def a_stick_that_needs_no_network():
                   (big / 'BaseSystem.dmg').read_text() == 'Sequoia')
             check('  and the installer on the ExFAT side', ('full', 'UNPLUGGED') in calls, calls)
 
+            # the same stick again, for another macOS: Apple's chunklist says an
+            # image is Apple's, and not whose it is
+            seen = offline.recovery._load
+            offline.recovery._load = lambda _t: type('T', (), {'verify_image': staticmethod(lambda *_a: True)})
+            try:
+                for f in (fat / offline.recovery.FOLDER, big):
+                    (f / 'BaseSystem.chunklist').write_text('list')
+                calls.clear()
+                offline.intact = offline.recovery.intact
+                _, why = offline.build(row, fat, big, g=object(), say=lambda *_: None)
+                check('  a second go fetches neither recovery again', not why
+                      and not [c for c in calls if c[0] == 'recovery'], (why, calls))
+                (fat / offline.recovery.FOLDER / offline.recovery.WHICH).write_text('Ventura')
+                (big / offline.recovery.WHICH).write_text('Sonoma')
+                (big / 'BaseSystem.dmg').write_text('Sonoma')
+                calls.clear()
+                _, why = offline.build(row, fat, big, g=object(), say=lambda *_: None)
+                check('  and a stick that was another macOS gets this one\'s recovery and BaseSystem',
+                      not why and calls.count(('recovery', 'Monterey')) == 1
+                      and (big / 'BaseSystem.dmg').read_text() == 'Sequoia', (why, calls))
+                for f in (fat / offline.recovery.FOLDER, big):
+                    (f / offline.recovery.WHICH).unlink()
+                calls.clear()
+                offline.build(row, fat, big, g=object(), say=lambda *_: None)
+                check('  and one that does not say what it is, is not taken to be it',
+                      len([c for c in calls if c[0] == 'recovery']) == 2, calls)
+            finally:
+                offline.recovery._load = seen
+
             # Catalina: the package brings its own BaseSystem, and that is the recovery
             calls.clear()
             def full(g, row, into):
@@ -3431,10 +4001,32 @@ def a_stick_that_needs_no_network():
         (offline.unplugged.fetch, offline.recovery.find, offline.recovery.fetch,
          offline.fullinstaller.fetch, offline.check_room) = saved
 
+    # "press it again, it carries on": with most of it there, it has to
+    with tempfile.TemporaryDirectory() as tmp:
+        GB = 10 ** 9
+        part = {'size': 18 * GB, 'prod': {'packages': [{'URL': 'https://x/InstallAssistant.pkg', 'Size': 18 * GB}]}}
+        usage = offline.shutil.disk_usage
+        try:
+            offline.shutil.disk_usage = lambda _p: type('U', (), {'free': 14 * GB})
+            check('an installer that does not fit is refused', offline.check_room(tmp, part))
+            with open(Path(tmp) / 'InstallAssistant.pkg', 'wb') as fh:
+                fh.truncate(12 * GB)
+            check('  and one that has 12 of its 18 GB there goes on',
+                  offline.check_room(tmp, part) is None, offline.check_room(tmp, part))
+            with open(Path(tmp) / 'InstallAssistant.pkg', 'wb') as fh:
+                fh.truncate(30 * GB)
+            offline.shutil.disk_usage = lambda _p: type('U', (), {'free': 5 * GB})
+            part['size'] += 6 * GB
+            part['prod']['packages'].append({'URL': 'https://x/Second.pkg', 'Size': 6 * GB})
+            check('  and a file longer than it should be is no part of the next one',
+                  offline.check_room(tmp, part))
+        finally:
+            offline.shutil.disk_usage = usage
+
     # the stick
     both = stick.offline_volumes({'volumes': [
-        {'fs': 'msdos', 'mount': '/Volumes/OPENCORE', 'free': 9e8},
-        {'fs': 'exfat', 'mount': '/Volumes/UNPLUGGED', 'free': 3e10}]})
+        {'fs': 'msdos', 'mount': '/Volumes/OPENCORE', 'free': 9e8, 'bytes': 10 ** 9},
+        {'name': 'UNPLUGGED', 'fs': 'exfat', 'mount': '/Volumes/UNPLUGGED', 'free': 3e10}]})
     check('a stick with both partitions mounted is found ready',
           both[:2] == ('/Volumes/OPENCORE', '/Volumes/UNPLUGGED'), both)
     one = stick.offline_volumes({'volumes': [{'fs': 'msdos', 'mount': '/x', 'free': 1}]})
@@ -4575,7 +5167,7 @@ def building_an_installer_image():
     check('  and marks the way this machine\'s network makes sensible',
           'Recovery.Verdict' in media and '("offline", "no") => true' in media)
     check('  and downloads recovery straight onto the stick, not into a folder',
-          'Recovery.FetchTo(stick.Where)' in media and 'Stick.PlaceEfi()' in media)
+          'Recovery.FetchTo(stick)' in media and 'Stick.PlaceEfi(stick)' in media)
     # something being read says so with something moving, not only a sentence
     busy = Path('gui/Views/Busy.axaml').read_text(encoding='utf-8')
     check('the window has one turning "working on it"',
@@ -5453,6 +6045,8 @@ if __name__ == '__main__':
                     community_drivers_into_an_efi,
                     the_window_updates_itself,
                     en0_and_iservices,
+                    what_it_may_destroy,
+                    what_a_person_changed,
                     haswell_cursor_patch,
                     a_stick_that_needs_no_network,
                     unplugged_with_its_questions_answered,

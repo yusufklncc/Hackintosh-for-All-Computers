@@ -162,14 +162,19 @@ public partial class RecoveryView : UserControl
     }
 
     /// <summary>Download the picked recovery straight onto a drive's root.</summary>
-    public async Task<bool> FetchTo(string drive)
+    public async Task<bool> FetchTo(Stick stick)
     {
-        _to = drive;
+        _to = stick.Where;
+        _key = stick.Key;
         Where.Text = _to;
         _fetched = false;
-        await Get();
+        try { await Get(); }
+        finally { _key = ""; }
         return _fetched;
     }
+
+    // the stick a download goes onto, so that it is that one when it starts
+    string _key = "";
 
     bool _blocked;
 
@@ -313,7 +318,9 @@ public partial class RecoveryView : UserControl
             // whatever is not the progress line: the last few are what somebody
             // watching wants, not all seven hundred
             ResultText.Text = string.Join("\n", said.TakeLast(6));
-        }, Bound, "--recovery", choice.Version, "--recovery-to", _to);
+        }, Bound, _key.Length > 0
+            ? new[] { "--recovery", choice.Version, "--recovery-to", _to, "--usb-key", _key }
+            : new[] { "--recovery", choice.Version, "--recovery-to", _to });
         Fetch.IsEnabled = Choose.IsEnabled = true;
         Moving.IsVisible = false;
 

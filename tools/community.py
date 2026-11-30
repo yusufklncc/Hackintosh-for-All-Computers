@@ -35,6 +35,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ocgen  # noqa: E402
+import swapin  # noqa: E402
+import threeway  # noqa: E402
 
 TABLE = Path('data/community.toml')
 SHOWN = ('experimental', 'recommended')
@@ -594,6 +596,18 @@ def offered(hw):
     return out
 
 
+def outside(p, darwin):
+    """Why a project is not for this macOS, or None. darwin None is every version,
+    and a recipe that has its own kernel bounds keeps to them by itself."""
+    if darwin is None:
+        return None
+    low, high = p.get('min_darwin'), p.get('max_darwin')
+    if low and darwin < low or high and darwin > high:
+        return (f'{p["name"]} is not for this macOS: it says '
+                f'"{(p.get("macos") or "").replace("**", "").strip()}"')
+    return None
+
+
 def _unzip_kexts(blob, into):
     """Extract a zip and return {bundle name: path} for its top-level kexts."""
     import shutil
@@ -719,9 +733,8 @@ def _tops(p):
     return sorted({a.split('/')[0] for a in p['recipe']['add']})
 
 
-def _write(efi, config, record):
+def _write(oc, config, record):
     """The config, then the record that explains it."""
-    oc = Path(efi) / 'OC'
     with open(oc / 'config.plist', 'wb') as fh:
         plistlib.dump(config, fh, sort_keys=False)
     (oc / KEPT).mkdir(exist_ok=True)
@@ -729,6 +742,55 @@ def _write(efi, config, record):
         json.dumps({'added': record}, indent=1, ensure_ascii=False, default=str) + '\n',
         encoding='utf-8')
     (oc / KEPT / 'README.txt').write_text(UNDO, encoding='utf-8')
+
+
+# The config a person had edited, as it was before a driver went in or out
+EDITED = 'config-edited.plist'
+
+
+def _read(path):
+    """(plist, complaint). A config that cannot be read is never written over."""
+    try:
+        with open(path, 'rb') as fh:
+            return plistlib.load(fh), None
+    except Exception as exc:                       # noqa: BLE001 - whatever is wrong with it
+        return None, (f'{path.name} cannot be read ({type(exc).__name__}), so nothing was '
+                      'changed: what you have done to it would be lost')
+
+
+def _made(before, entries, kexts_dir):
+    """The config as it comes out of the kept one with these drivers in it."""
+    import copy
+    config = copy.deepcopy(before)
+    for e in entries:
+        _configure(config, e['project'], kexts_dir, e.get('darwin'), lambda _: None)
+    return config
+
+
+def _digest(kext):
+    """What a kext on disk is, for telling whether somebody put another there."""
+    h = hashlib.sha256()
+    for f in sorted(Path(kext).rglob('*')):
+        if f.is_file() and not f.name.startswith('._') and f.name != '.DS_Store':
+            h.update(f.relative_to(kext).as_posix().encode() + b'\0' + f.read_bytes() + b'\0')
+    return h.hexdigest()
+
+
+def _merged(oc, held, want, kexts_dir, say):
+    """(the config to write, whether the person had edited it, complaint).
+
+    What this program wrote is made again, so what differs from it in the file
+    now is the person's, and goes into the new one."""
+    before, complaint = _read(oc / BEFORE)
+    if complaint:
+        return None, False, complaint
+    mine, complaint = _read(oc / 'config.plist')
+    if complaint:
+        return None, False, complaint
+    base = _made(before, held, kexts_dir)
+    if mine == base:
+        return want, False, None
+    return threeway.merge(base, mine, want), True, None
 
 
 def apply(efi, picks, darwin=None, say=print, get=_get, cache=None):
@@ -761,22 +823,59 @@ def apply(efi, picks, darwin=None, say=print, get=_get, cache=None):
                  if rel.split('/')[0] not in _tops(p)]
         if stray:
             return f'{p["name"]}: its recipe deletes {", ".join(stray)}, outside what it adds'
+        complaint = outside(p, darwin)
+        if complaint:
+            return complaint
         got, complaint = fetch(p, cache=cache, get=get)
         if complaint:
             return complaint
         staged.append((p, got))
 
+    # All of it happens in a copy of OC, which takes OC's place once it is whole.
+    # A disk that filled up half way used to leave a config of 28 bytes, or the
+    # build's own kext gone and nothing saying so.
+    told = []
+    trouble = []
+
+    def fill(fresh):
+        shutil.copytree(oc, fresh, dirs_exist_ok=True, symlinks=True)
+        trouble.append(_apply_in(fresh, staged, held, kept, darwin, told, datetime))
+        if trouble[-1]:
+            raise _Stop()
+
+    try:
+        swapin.into(oc, fill)
+    except _Stop:
+        return trouble[-1]
+    except (OSError, shutil.Error) as exc:
+        return f'the EFI could not be changed ({exc}); it is as it was'
+    for line in told:
+        say(line)
+    say(f'      the EFI as built, without them: OC/{BEFORE}')
+    return None
+
+
+class _Stop(Exception):
+    """A complaint, on its way out of a folder that is being filled."""
+
+
+def _apply_in(oc, staged, held, kept, darwin, told, datetime):
+    """apply(), in a copy of OC that nothing depends on yet. A complaint or None."""
+    import copy
+    import shutil
+    cfg_path, before = oc / 'config.plist', oc / BEFORE
+    kexts_dir = oc / 'Kexts'
     if not before.exists():
         shutil.copy2(cfg_path, before)
-    with open(before, 'rb') as fh:
-        config = plistlib.load(fh)
-
-    # what to say is kept until the config is written: a line that cannot be
-    # printed must not be the thing that leaves an EFI half changed
-    told = []
-    quiet = lambda _: None  # noqa: E731
-    for e in kept:
-        _configure(config, e['project'], kexts_dir, e.get('darwin'), quiet)
+    built, complaint = _read(before)
+    if complaint:
+        return complaint
+    # what was written last time, made again while the kexts are still those
+    wrote = _made(built, list(held.values()), kexts_dir)
+    mine, complaint = _read(cfg_path)
+    if complaint:
+        return complaint
+    config = _made(built, kept, kexts_dir)
     ours = {t for e in kept for t in e.get('kexts', [])}
     record = list(kept)
     aside = oc / KEPT / 'replaced'
@@ -797,6 +896,13 @@ def apply(efi, picks, darwin=None, say=print, get=_get, cache=None):
                     replaced.append(top)
             shutil.copytree(got[top], target)
             ours.add(top)
+        # a kext an earlier release of this recipe brought, and this one does not
+        for top in set(old.get('kexts', [])) - ours:
+            if (kexts_dir / top).exists():
+                shutil.rmtree(kexts_dir / top)
+            if (aside / top).exists():
+                shutil.move(str(aside / top), str(kexts_dir / top))
+                replaced = [r for r in replaced if r != top]
         for rel in p['recipe'].get('remove', []):
             if (kexts_dir / rel).exists():
                 shutil.rmtree(kexts_dir / rel)
@@ -808,14 +914,14 @@ def apply(efi, picks, darwin=None, say=print, get=_get, cache=None):
             'name': p['name'], 'repo': p.get('repo', ''), 'release': p.get('release', ''),
             'asset': p.get('asset', ''), 'sha256': p.get('sha256', ''),
             'ai_level': ai_level(p)[0], 'kexts': _tops(p), 'replaced': sorted(set(replaced)),
-            'darwin': darwin,
+            'darwin': darwin, 'bodies': {top: _digest(kexts_dir / top) for top in _tops(p)},
             'added': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
             'project': p})
-
-    _write(efi, config, record)
-    for line in told:
-        say(line)
-    say(f'      the EFI as built, without them: OC/{BEFORE}')
+    if mine != wrote:
+        shutil.copy2(cfg_path, oc / EDITED)
+        config = threeway.merge(wrote, mine, copy.deepcopy(config))
+        told.append(f'      what you had changed in config.plist was kept; as it was: OC/{EDITED}')
+    _write(oc, config, record)
     return None
 
 
@@ -843,20 +949,51 @@ def remove(efi, names, say=print):
     if not before.exists():
         return f'OC/{BEFORE} is missing, so the EFI as built cannot be made again'
 
+    told, trouble = [], []
+
+    def fill(fresh):
+        shutil.copytree(oc, fresh, dirs_exist_ok=True, symlinks=True)
+        trouble.append(_remove_in(fresh, held, keep, drop, told.append))
+        if trouble[-1]:
+            raise _Stop()
+
+    try:
+        swapin.into(oc, fill)
+    except _Stop:
+        return trouble[-1]
+    except (OSError, shutil.Error) as exc:
+        return f'the EFI could not be changed ({exc}); it is as it was'
+    for line in told:
+        say(line)
+    return None
+
+
+def _remove_in(oc, held, keep, drop, say):
+    """remove(), in a copy of OC that nothing depends on yet. A complaint or None."""
+    import shutil
+    cfg_path, before = oc / 'config.plist', oc / BEFORE
+    kexts_dir = oc / 'Kexts'
     in_use = {t for e in keep for t in e.get('kexts', [])}
     aside = oc / KEPT / 'replaced'
+    built, complaint = _read(before)
+    if complaint:
+        return complaint
+    config, edited, complaint = _merged(oc, held, _made(built, keep, kexts_dir), kexts_dir, say)
+    if complaint:
+        return complaint
+    if edited:
+        shutil.copy2(cfg_path, oc / EDITED)
+    for e in drop:
+        # what it replaced and a kept one still uses stays the kept one's
+        moved = [t for t in e.get('replaced', []) if t in in_use]
+        if moved:
+            owner = next(k for k in keep if set(moved) & set(k.get('kexts', [])))
+            owner['replaced'] = sorted(set(owner.get('replaced', [])) | set(moved))
     if keep:
-        with open(before, 'rb') as fh:
-            config = plistlib.load(fh)
-        for e in keep:
-            _configure(config, e['project'], kexts_dir, e.get('darwin'), lambda _: None)
-        for e in drop:
-            # what it replaced and a kept one still uses stays the kept one's
-            moved = [t for t in e.get('replaced', []) if t in in_use]
-            if moved:
-                owner = next(k for k in keep if set(moved) & set(k.get('kexts', [])))
-                owner['replaced'] = sorted(set(owner.get('replaced', [])) | set(moved))
-        _write(efi, config, keep)
+        _write(oc, config, keep)
+    elif edited:
+        with open(cfg_path, 'wb') as fh:
+            plistlib.dump(config, fh, sort_keys=False)
     else:
         shutil.copy2(before, cfg_path)
 
@@ -865,13 +1002,28 @@ def remove(efi, names, say=print):
             if top in in_use or not top.endswith('.kext') or '/' in top or '..' in top:
                 continue
             if (kexts_dir / top).exists():
-                shutil.rmtree(kexts_dir / top)
+                was = e.get('bodies', {}).get(top)
+                if was and was != _digest(kexts_dir / top):
+                    # not the one that was put there: somebody's own, out of the
+                    # way of the config and not deleted
+                    mine = oc / 'Kexts-yours'
+                    mine.mkdir(exist_ok=True)
+                    if (mine / top).exists():
+                        shutil.rmtree(mine / top)
+                    shutil.move(str(kexts_dir / top), str(mine / top))
+                    say(f'      {top} is not the one that was put there, so it was moved to '
+                        f'OC/{mine.name} and not deleted')
+                else:
+                    shutil.rmtree(kexts_dir / top)
             if (aside / top).exists() and top not in in_use:
                 shutil.move(str(aside / top), str(kexts_dir / top))
         say(f'      {e["name"]} {e.get("release", "")} taken out')
     if not keep:
         before.unlink()
         shutil.rmtree(oc / KEPT, ignore_errors=True)
+    if edited:
+        say(f'      what you had changed in config.plist was kept; as it was: OC/{EDITED}')
+    elif not keep:
         say('      the EFI is as it was built')
     return None
 
