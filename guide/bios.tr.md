@@ -37,7 +37,12 @@ denk getirin, olmayanları dert etmeyin.
     !!! danger "CFG Lock kapalı olmak zorunda"
         CFG-Lock açıkken makineniz açılmaz. Seçenek firmware'inizde hiç yoksa,
         bunun yerine config içinde **Kernel → Quirks** altındaki
-        `AppleXcpmCfgLock` seçeneğini açın.
+        `AppleXcpmCfgLock` seçeneğini açın — Ivy Bridge ve öncesinde
+        `AppleCpuPmCfgLock`.
+
+    !!! warning "Resizable BAR, Z490 ve sonrasında"
+        Above 4G açılınca **Resizable BAR Support** seçeneği ortaya çıkabilir.
+        Açıksa **Booter → Quirks → ResizeAppleGpuBars** değerini `0` yapın.
 
     !!! warning "CSM"
         Çoğu durumda kapalı olmalı. Açıkken `gIO` gibi GPU hataları ve takılmalar

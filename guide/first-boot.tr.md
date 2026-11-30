@@ -5,8 +5,8 @@ title: İlk açılış
 # İlk açılış
 
 Bilgisayarınızın açılış menüsünden USB'yi seçin. OpenCore ekranı gelir;
-**Install macOS "Sonoma"** — ya da sizinki hangisiyse — üzerinde ++enter++
-tuşuna basın.
+yükleyicinin üzerinde ++enter++ tuşuna basın: tam yükleyicide **Install macOS
+"Sonoma"**, recovery belleğinde sonu *(dmg)* ile biten satır ya da *macOS Base System*.
 
 Ekrandan aşağı doğru yazılar akmaya başlar. Bu *verbose* modu, makine açılırken
 neler olduğunu gösterir. Akmaya devam ediyorsa sorun yok — bir süre sonra Apple

@@ -21,8 +21,8 @@ kılavuzlar bunlar.
 ## Hiçbir kılavuzun söylemediği şeyler
 
 Bir nesil desteklenirken içindeki tek bir parça desteklenmiyor olabilir. Bunlar
-`data/field.toml` içinde, gözlemleyen kişinin adıyla birlikte kayıtlıdır ve
-derleyici bunları bildirir:
+`data/field.toml` içinde, gözlemleyen kişinin adıyla birlikte kayıtlıdır.
+Derleyici ilkini bildirir; ikincisi için söylediği, kext'in kendi listesidir:
 
 !!! note "Intel Core i5-10200H"
     macOS kuruluyor, ama tümleşik grafik hiçbir zaman hızlanmıyor. Comet Lake
@@ -66,28 +66,29 @@ kablosu yolun etrafından dolaşmanın yoludur — bkz.
 ## Başkalarının yazdığı sürücüler
 
 r/hackintosh'ta neredeyse her hafta yeni sürücüler ve eklentiler çıkıyor:
-Realtek Wi-Fi (AirPort_RTW89), Realtek ve Intel Bluetooth'ta AirDrop ve Handoff
-(BroadTek, RTLAirLink), RX 9070 grafik (AMDRadeonRDNA4), Intel Xe3 grafik
+Realtek Wi-Fi (AirPort_RTW89, RTLAirLink), Realtek ve Intel Bluetooth'ta AirDrop ve
+Handoff (BroadTek), RX 9070 grafik (AMDRadeonRDNA4), Intel Xe3 grafik
 (MeowXE3), Intel Arc, NVIDIA Turing ve sonrası, hibrit Intel işlemciler için
 P-çekirdek ayarları.
 
 Program bunları tek bir kayıtta tutar: `data/community.toml`. Her biri için
 projenin kendisi hakkında söylediğini kendi kelimeleriyle, sürümünü ve kext'inin
 bildirdiği aygıt kimliklerini kaydeder — elle yazılmış değil, kext'ten okunmuş.
-Makinenizde bunlardan birinin sürdüğü bir aygıt varsa, Machine paneli bunu
+Makinenizde bunlardan birinin sürdüğü, bu EFI'de ise hiçbir şeyin sürmediği bir aygıt varsa, Machine paneli bunu
 kehribar renkte, Apple'ın cevabının yanında ve asla onun yerine söyler;
 Compatible Hardware da onları **Community** sekmesinde, her proje için bir kartla listeler.
 
 Siz seçmedikçe hiçbiri EFI'nize girmez ve makinenizin macOS aralığı hiçbirine
-dayanmaz. Makineniz EFI'ye girebilen birine uyuyorsa, **EFI** paneli derleme
-bitince onu önerir — hazırdaki cevap *hayır*'dır. Evet derseniz projenin kendi
+dayanmaz. Makineniz adımları burada kayıtlı olan birine, onun söylediği macOS için
+uyuyorsa, **EFI** paneli derleme bitince onu önerir; sizin yerinize hiçbir şey
+seçilmez. Evet derseniz projenin kendi
 sürümü GitHub'dan indirilir, kaydedilen dosyayla bayt bayt aynı değilse
 reddedilir, ve projenin kendi elle kurulum adımları her biri alıntılanarak
 uygulanır: AirPort_RTW89 için bu, OpenCore Legacy Patcher'dan eski Wi-Fi yığını,
 bir `Kernel -> Block` girdisi, `Disabled` yapılan `SecureBootModel` ve Tahoe'da
-`-amfipassbeta` demektir. Sonuç `ocvalidate` ile kontrol edilir. README'si yalnızca
-kendi yükleyicisini çalıştırmanızı söyleyen projeler — RTLAirLink, MeowXE3 —
-eklenmez, bağlantısı verilir.
+`-amfipassbeta` demektir. Sonuç `ocvalidate` ile kontrol edilir. Kalanlar
+eklenmez, bağlantısı verilir: README'si yalnızca kendi yükleyicisini çalıştırmanızı
+söyleyenler — RTLAirLink, MeowXE3 — ve adımları burada kayıtlı olmayanlar.
 
 Bu projelerin çoğu yapay zekâ kodlama araçlarıyla yazılıyor ve her kart bunu,
 gösterilebildiği yerde, neye dayandığıyla birlikte söyler:

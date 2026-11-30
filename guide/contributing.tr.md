@@ -24,8 +24,9 @@ nereden geldiğini söyler, ve programdaki **About** paneli bunu açıkça yazar
 türetildi, ölçüldü, alıntılandı, bildirildi — ya da hiç kaynağı yok, ve bu da
 açıkça söylenir.
 
-- Destekli diye gösterilen bir aygıt, onu süren kext'i adıyla anar; bu bilgi o
-  kext'in kendi `Info.plist` dosyasından okunur.
+- Bir kext'in sürdüğü diye gösterilen aygıt o kext'i adıyla anar; bu bilgi kext'in
+  kendi `Info.plist` dosyasından okunur. Hiçbir kext'in listelemediği grafik kartları
+  ise bunu söyleyen kılavuzu anar.
 - Hiçbir üst kaynağın söylemediği bir donanım davranışı `data/field.toml` içine,
   gözlemleyenin adı ve tam olarak ne gördüğüyle birlikte girer. *"Çalışmıyor"*
   bir kayıt değildir; *"kuruluyor ama grafik hızlandırma hiçbir şekilde
@@ -34,8 +35,6 @@ açıkça söylenir.
   kataloğuyla karşılaştıran denklik kapısından geçmek zorundadır.
 
 ## Bu kılavuzu düzenlemek
-
-Her sayfanın sağ üstünde, o sayfayı GitHub'da açan bir kalem simgesi var.
 
 Site `guide/` klasöründe yaşıyor ve her sayfa iki kez var: İngilizce `bios.md` ve
 Türkçe `bios.tr.md`. Çiftin biri eksikse selftest hata verir, yani bir dilde

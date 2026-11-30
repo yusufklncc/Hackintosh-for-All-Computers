@@ -22,8 +22,8 @@ buying anything.
 ## Things no guide says
 
 A generation can be supported while one part in it is not. Those are recorded in
-`data/field.toml` with the name of whoever observed them, and the builder
-reports them:
+`data/field.toml` with the name of whoever observed them. The builder reports the
+first; what it says about the second is the kext's own list:
 
 !!! note "Intel Core i5-10200H"
     macOS installs, but the integrated graphics never accelerate. Comet Lake is
@@ -50,8 +50,8 @@ reports them:
     The kext matches other Broadcom ids too, and that table never names them.
     For those the builder says so plainly rather than inventing a range.
 
-    The builder says so when you ask for a macOS past the ceiling, rather than
-    adding a kext that will never load.
+    The builder says so when you ask for a macOS past the ceiling, and does not
+    add the kext silently.
 
     *Observed on a Dell Wireless 1820A by yusufklncc: in a Sequoia recovery the
     Wi-Fi icon appears once the legacy drivers are injected by hand, reports
@@ -66,27 +66,27 @@ an Ethernet cable is still the way around it - see
 ## Drivers somebody else is writing
 
 New drivers and add-ons appear on r/hackintosh almost every week: Realtek Wi-Fi
-(AirPort_RTW89), AirDrop and Handoff on Realtek and Intel Bluetooth (BroadTek,
-RTLAirLink), RX 9070 graphics (AMDRadeonRDNA4), Intel Xe3 graphics (MeowXE3),
+(AirPort_RTW89, RTLAirLink), AirDrop and Handoff on Realtek and Intel Bluetooth
+(BroadTek), RX 9070 graphics (AMDRadeonRDNA4), Intel Xe3 graphics (MeowXE3),
 Intel Arc, NVIDIA Turing and newer, P-core tweaks for hybrid Intel CPUs.
 
 The program keeps them in one registry, `data/community.toml`. For each one it
 records what the project says about itself, in its own words, the release, and
 the device ids its kext declares - read from the kext, not typed in. When your
-machine has a device one of them drives, the Machine pane says so in amber,
-beside Apple's answer and never instead of it, and Compatible Hardware lists
+machine has a device one of them drives and nothing in this EFI does, the Machine
+pane says so in amber, beside Apple's answer and never instead of it, and Compatible Hardware lists
 them in its **Community** tab, one card per project.
 
 None of them goes into your EFI unless you pick it, and your machine's macOS
-range never leans on one. When your machine matches one that can go in an EFI,
-the **EFI** pane offers it once the build is done - *no* is the ready answer.
+range never leans on one. When your machine matches one whose steps are recorded
+here, for a macOS it says it is for, the **EFI** pane offers it once the build is done, and nothing is picked for you.
 A yes downloads the project's own release from GitHub, refuses it unless it is
 byte for byte the file recorded, and applies the project's own manual steps,
 quoting each one as it goes: for AirPort_RTW89 that is the old Wi-Fi stack from
 OpenCore Legacy Patcher, a `Kernel -> Block` entry, `SecureBootModel` set to
 `Disabled` and `-amfipassbeta` on Tahoe. The result is checked with `ocvalidate`.
-Projects whose README only says to run their own installer - RTLAirLink,
-MeowXE3 - are linked, not added.
+The rest are linked and not added: ones whose README only says to run their own
+installer - RTLAirLink, MeowXE3 - and ones whose steps are not recorded here.
 
 Many of these projects are written with AI coding tools, and each card says so
 where that can be shown, with what it rests on:

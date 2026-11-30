@@ -22,8 +22,8 @@ Nothing here is accepted on the grounds that it looks right. Every table names
 where it came from, and the **About** pane in the program says so out loud:
 derived, measured, quoted, reported - or no source at all, said plainly.
 
-- A device claimed as supported names the kext that drives it, read out of that
-  kext's own `Info.plist`.
+- A device claimed as supported by a kext names it, read out of that kext's own
+  `Info.plist`. Graphics cards, which no kext lists, name the guide that says so.
 - A sentence about hardware behaviour that no upstream document states goes in
   `data/field.toml`, with the name of whoever observed it and exactly what they
   saw. *"Does not work"* is not an entry; *"installs, but graphics acceleration
@@ -32,8 +32,6 @@ derived, measured, quoted, reported - or no source at all, said plainly.
   published config and compares it against a hash catalogue.
 
 ## Editing this guide
-
-Each page has a pencil icon at the top right that opens it on GitHub.
 
 The site lives in `guide/`, and every page exists twice: `bios.md` in English
 and `bios.tr.md` in Turkish. The selftest fails if one of the pair is missing,

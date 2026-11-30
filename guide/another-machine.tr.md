@@ -15,13 +15,15 @@ NVMe, trackpad — yanlış makineye aittir ve hiçbirini config'de istemezsiniz
 1. Kurulum **yapacağınız** makinede programı çalıştırın ve **Machine**
    panelinde tablonun altındaki **Save this machine's report** düğmesine basın.
    Tek bir küçük JSON dosyası yazar: CPU, anakart, grafik, PCI, USB ve ses
-   kimlikleri, NVMe modelleri.
+   kimlikleri, NVMe modelleri. Windows ve Linux'ta firmware'in ACPI tablolarını da
+   yanındaki `ACPI` klasörüne kaydeder; SSDT'ler bunlara göre yazılır.
 
     EFI panelinin dördüncü cevabı — *Neither - just write this machine's report* —
-    aynı işi yapar.
+    JSON'u klasör olmadan yazar.
 
-2. Dosyayı derlemeyi **yapacağınız** bilgisayara kopyalayın — USB, e-posta, fark
-   etmez. İçinde seri numarası ya da ham aygıt dökümü yoktur.
+2. İkisini derlemeyi **yapacağınız** bilgisayara yan yana kopyalayın — USB, e-posta,
+   fark etmez. JSON'da seri numarası yoktur. Tablolar ham firmware'dir: Windows
+   lisansını taşıyan `MSDM` ve `SLIC` dışarıda bırakılır.
 
 3. Orada Machine panelinde **Open a report** düğmesine basıp dosyayı seçin. Panel
    o makineyi gösterir; EFI ve USB stick panelleri de onun için çalışır —

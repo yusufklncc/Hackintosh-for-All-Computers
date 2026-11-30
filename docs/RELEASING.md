@@ -16,9 +16,10 @@ python3 tools/opencore.py 1.0.9 --write    # change it
 ```
 
 The dry run prints every binary it would replace with the before and after
-hash, and names anything it will leave alone. `HfsPlus.efi` is left alone every
-time: it is acidanthera's OcBinaryData and ships on its own schedule, so an
-OpenCore bump has nothing to say about it.
+hash, and names what OpenCore's own release does not carry. `HfsPlus.efi` is
+acidanthera's OcBinaryData and ships on its own schedule: `--write` fetches today's
+and records its hash in `vendor/ocbinarydata.lock`. Read that line of the diff; it
+goes into every EFI.
 
 `--write` replaces the binaries, vendors the new `Sample.plist`, the two
 Utilities and `macrecovery` under `vendor/opencore/<version>/`, removes the version
@@ -65,7 +66,7 @@ All three exist because this happened.
 the tested list:
 
 ```
-OC_CACHE=.oc-cache python3 tools/matrix.py 1.0.8 1.0.9
+OC_CACHE=.oc-cache python3 tools/matrix.py 1.0.8 1.0.9 --write
 ```
 
 It validates every profile against each version named and rewrites the range.
@@ -88,18 +89,18 @@ So there are two kinds of release:
 | **A new OpenCore** | Section 1, then tag `v<that version>`. Everything that has landed here since rides along. |
 | **Everything else** | Republish the tag that is already out. Same number, new assets. |
 
-Republishing is what happens when work lands and OpenCore has not moved. Delete
-the release, move the tag, and run the workflow by hand from the Actions tab
-with the tag as input:
+Republishing is what happens when work lands and OpenCore has not moved. Wait for
+the commit's checks to be green, then move the tag:
 
 ```
-gh release delete v1.0.8 --yes
 git tag -f v1.0.8 && git push -f origin v1.0.8
-gh workflow run release.yml -f tag=v1.0.8
 ```
 
-Nothing is lost by it: the assets are rebuilt from the commit the tag now
-points at, and the release notes are written by the workflow.
+The push runs `release.yml`, which tests again, rebuilds every package from the
+commit the tag now points at, and replaces the assets and the notes. Do not run it
+by hand as well: that builds the default branch. Every republish is an update offered
+to everybody, so it is worth doing seldom and worth trying first - with the package,
+on a machine that has nothing of this one's.
 
 ### Write what changed
 
@@ -135,13 +136,13 @@ Each `HackintoshEFIBuilder-<system>.zip` holds two programs:
 |---|---|
 | macOS | `Hackintosh EFI Builder.app`, with the engine inside it |
 | Windows | `HackintoshEFIBuilder.exe` and `EFIBuilderEngine\` beside it |
-| Linux | `Hackintosh EFI Builder.AppImage`, one file that runs anywhere, beside the two programs |
+| Linux | the two programs; the AppImage is a file of its own beside the zip |
 
 On macOS the engine lives at `Contents/Resources/EFIBuilderEngine`: a .app that
 reads files next to itself stops working the moment somebody drags it to
 Applications. The bundle is ad-hoc signed, because an unsigned binary does not
-start at all on Apple silicon - it is still not *notarised*, so the first open
-needs the usual right-click.
+start at all on Apple silicon - it is still not *notarised*, so the first open is
+refused until it is allowed in System Settings.
 
 Both are needed. The window reimplements none of the engine: it asks it for
 everything and draws the answers. CI proves the packaged pair is the one being
@@ -156,8 +157,9 @@ money and is a decision nobody has taken yet.
 ## The other refresh, which is not this
 
 `refresh.yml` runs weekly and regenerates the tables that describe other
-people's work — the GPU guide, AppleALC's layouts, the kexts' own device lists,
-Apple's Mac support metadata, OCLP's patch list. It opens a pull request and
+people's work — the GPU guide, AppleALC's layouts, the framebuffer and card reader
+tables, the Mac models, the licences and the community registry. The kexts' device
+lists, Apple's Mac support metadata and OCLP's patch list are refreshed by hand. It opens a pull request and
 never merges: a change there is a change to what people are told about their
 hardware, and that is worth reading.
 

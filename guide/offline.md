@@ -19,7 +19,7 @@ starts it, with no connection.
 | Partition | Size | What goes on it |
 |---|---|---|
 | `OPENCORE`, FAT32 | 1 GB | `EFI` and `com.apple.recovery.boot` |
-| `UNPLUGGED`, ExFAT | the rest | `InstallAssistant.pkg` and the files that come with it, `UnPlugged.command`, and for Sonoma and later that macOS's `BaseSystem.dmg` |
+| `UNPLUGGED`, ExFAT | the rest | `InstallAssistant.pkg` - `InstallESDDmg.pkg` for High Sierra to Catalina - and the files that come with it, `UnPlugged.command`, `install.sh`, and for Sonoma and later that macOS's `BaseSystem.dmg` |
 
 Every build Apple still serves for Intel Macs is offered, High Sierra to Tahoe,
 older point releases included. The installer is 6 to 19 GB, so use a stick of
@@ -34,7 +34,7 @@ older point releases included. The installer is 6 to 19 GB, so use a stick of
 ## In the program
 
 1. Open the **USB stick** pane and choose **No network**. It is marked *for this
-   machine* when nothing on the machine being installed connects under macOS.
+   machine* when no driver here takes a network card in the machine being installed.
 2. Pick the macOS. Every build Apple still serves for Intel Macs is listed.
 3. Pick the stick and erase it there: with **No network** chosen, erasing makes
    the two partitions this needs. Type the disk name to confirm. On Windows and
@@ -46,7 +46,8 @@ Everything is downloaded fresh:
 
 - the installer from Apple's software update catalog, using
   [gibMacOS](https://github.com/corpnewt/gibMacOS);
-- the recovery from Apple, as in the recovery route;
+- the recovery from Apple, as in the recovery route - or, for High Sierra to
+  Catalina, out of the installer's own package;
 - `UnPlugged.command` from corpnewt's repository, checked against the copy that
   was read before it was added here.
 
@@ -55,6 +56,7 @@ Nothing of Apple's is in this repository or in its downloads.
 If the download stops, or the window is closed, press the button again with the
 same macOS and the same stick: a half-finished file carries on from where it
 stopped, and a recovery already on the stick is checked rather than fetched again.
+With another macOS the recovery is fetched again: the stick says which one it holds.
 
 Once downloaded, the installer is checked against the integrity data Apple's
 catalog publishes for it - a SHA-256 for every 10 MB. A stretch that does not
@@ -97,8 +99,8 @@ as it is. Then answer UnPlugged yourself:
 - **2**, Copy, for how to put the files in place;
 - `y` to go on.
 
-The install then carries on as usual. When it is done, continue with
-[First boot](first-boot.md).
+The install then carries on as usual: continue from
+[the restarts in macOS installation steps](installation.md).
 
 ## Without the window
 

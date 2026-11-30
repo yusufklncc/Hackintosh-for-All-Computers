@@ -8,21 +8,21 @@ Uygulamanın yaptığı her şey onsuz da yapılabilir. Uygulama sisteminizde
 çalışmıyorsa, SSH üzerinden çalışıyorsanız ya da komutları görmeyi tercih
 ediyorsanız cevap bunlardan biri.
 
-Hepsi aynı EFI klasörünü üretir — pencerenin çalıştırdığı şey bunlardan
-ikincisidir, o da çıktısını çizer.
+İlk ikisi pencereyle aynı EFI klasörünü üretir — pencere birincisini çalıştırıp
+çıktısını çizer. Sonuncusu aynı açılış dosyaları ve kendi seçtiğiniz bir config'dir.
 
 ## Terminalde aynı derleyici
 
 [Releases](https://github.com/yusufklncc/Hackintosh-for-All-Computers/releases)
 içindeki `HackintoshEFIBuilder-console-win-x64.zip`, Windows için tek başına
-`EFIBuilderEngine.exe` demektir. Uygulama gibi her şeyi içinde taşır ve aynı
-soruları aynı sırayla sorar:
+`EFIBuilderEngine` klasörüdür: program ve `_internal` içinde ihtiyacı olanlar —
+birlikte tutun. Aynı soruları aynı sırayla sorar:
 
 ```
-EFIBuilderEngine.exe                        derleyici
-EFIBuilderEngine.exe --check                yalnızca donanım okuması, sonra çıkar
-EFIBuilderEngine.exe --report machine.json  bu makinenin raporunu yazar
-EFIBuilderEngine.exe --machine machine.json o dosyadaki makine için derler
+EFIBuilderEngine.exe                           # derleyici
+EFIBuilderEngine.exe --check                   # yalnızca donanım okuması, sonra çıkar
+EFIBuilderEngine.exe --report machine.json     # bu makinenin raporunu yazar
+EFIBuilderEngine.exe --machine machine.json --acpi-tables ACPI   # o dosyadaki makine için derler
 ```
 
 Smart App Control bunu da, uygulamayı engellediği sebebin aynısıyla engeller;
@@ -34,26 +34,26 @@ Python 3.11 ister, başka hiçbir şey — kurulacak paket yok, ağ yok. Windows
 ve macOS'ta çalışır.
 
 ```
-python3 tools/setup.py                        derleyici
-python3 tools/setup.py --check                yalnızca donanım okuması
-python3 tools/setup.py --machine machine.json başka bir makine için derler
-python3 tools/detect.py --report machine.json bu makinenin raporunu yazar
+python3 tools/setup.py                           # derleyici
+python3 tools/setup.py --check                   # yalnızca donanım okuması
+python3 tools/setup.py --machine machine.json --acpi-tables ACPI   # başka bir makine için derler
+python3 tools/detect.py --report machine.json --acpi ACPI          # bu makinenin raporunu yazar
 ```
 
 USB belleği ve recovery indirmesi kendi araçlarıdır; uygulamadaki paneller
-bunlardır:
+bunlardır. Bu sırayla: belleği silmek üzerindekini de götürür.
 
 ```
+python3 tools/stick.py --list
+python3 tools/stick.py --prepare disk4           # disk4 yazınca siler; Mac'te
 python3 tools/recovery.py --list
 python3 tools/recovery.py --macos 12.7.6 --out /Volumes/USB
-
-python3 tools/stick.py --list
-python3 tools/stick.py --prepare disk4        siler, ve bunu iki kere söyler
-python3 tools/stick.py --place /Volumes/USB --efi build/EFI --recovery .
+python3 tools/stick.py --place /Volumes/USB --efi build/EFI
 ```
 
-`--prepare` yalnızca çıkarılabilir, harici diskleri listeler, bilgisayarın
-açıldığı diski asla; ve başlamadan önce diski kendi adıyla ister.
+`--list` yalnızca çıkarılabilir, harici diskleri gösterir, bilgisayarın açıldığı
+diski asla; `--prepare` başkasını kabul etmez ve başlamadan önce diskin kimliğini
+ister. Windows ve Linux'ta hiçbir şey silmez, komutları yazar.
 
 ## Belleği kendiniz biçimlendirmek
 
@@ -76,7 +76,7 @@ Aynı release'deki `EFI-base.zip` ve `configs.zip` elle giden yoldur.
 
 - `EFI-base.zip` dosyasını açın. Bir `EFI` klasörü çıkar — her makine için
   aynısı, çünkü OpenCore yalnızca config'in adını verdiği şeyi yükler. Bir
-  gigabayt yerine yaklaşık 7 MB olmasının sebebi de bu.
+  gigabayt yerine yaklaşık 35 MB olmasının sebebi de bu.
 - `configs.zip` dosyasını açın ve donanımınıza uyan girdiyi bulun. Örnek:
     - işlemcim `i5-7200U`. Bu bir `Kaby Lake Mobile (Laptop)` işlemci ve
       dizüstü bir HP.
@@ -84,15 +84,14 @@ Aynı release'deki `EFI-base.zip` ve `configs.zip` elle giden yoldur.
     - markanız için bir girdi yoksa sade olanı alın —
       `Laptop/009 - Laptop - Kaby Lake.plist`.
 - O dosyayı `EFI/OC/` içine kopyalayın ve adını `config.plist` yapın.
-- `EFI` klasörünü belleğin EFI bölümüne kopyalayın.
+- `EFI` klasörünü belleğin köküne kopyalayın.
 
 Bu yolda hiçbir şey tespit edilmez, dolayısıyla ağ kartınız için hiçbir şey
 eklenmez — aşağıdaki *Elle kext eklemek* bölümüne bakın.
 
 ## Kendiniz config üretmek
 
-Farklı bir OpenCore sürümü seçmek için, ya da kombinasyonunuz listede olmadığı
-için, depo bu klasörleri küçük bir profil kümesinden üretir:
+Kombinasyonunuz listede olmadığında, depo bu klasörleri küçük bir profil kümesinden üretir:
 
 ```
 python3 tools/build.py --catalogue                 # yayımlanan her config
@@ -105,8 +104,8 @@ Python 3.11 ve bir klondan başka bir şey istemez. Bkz.
 
 ## Elle kext eklemek
 
-Derleyici bunu sizin için yapıyor ve 533 aygıt kimliğiyle her birini hangi
-kext'in sürdüğünü biliyor. Bu yol, release zip'leriyle çalışıyorsanız ya da
+Derleyici bunu sizin için yapıyor ve 333 aygıt kimliğiyle her birini hangi
+kext'lerin üstlendiğini biliyor. Bu yol, release zip'leriyle çalışıyorsanız ya da
 kapsamadığı bir donanımınız varsa geçerli.
 
 Kapatın, Windows'a dönün ve kartınızın ihtiyacı olan kext'i alın:

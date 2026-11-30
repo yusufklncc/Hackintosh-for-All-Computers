@@ -8,20 +8,22 @@ Everything the app does can be done without it. One of these is the answer if
 the app will not run on your system, if you are working over SSH, or if you
 would rather see the commands.
 
-They all produce the same EFI folder - the window runs the second one of them
-and draws its output.
+The first two produce the same EFI folder the window does - it runs the first of
+them and draws its output. The last is the same boot files with a config you
+choose yourself.
 
 ## The same builder in a terminal
 
 `HackintoshEFIBuilder-console-win-x64.zip` in [Releases](https://github.com/yusufklncc/Hackintosh-for-All-Computers/releases) is
-`EFIBuilderEngine.exe` on its own, for Windows. It carries everything inside it,
-same as the app, and asks the same questions in the same order:
+the `EFIBuilderEngine` folder on its own, for Windows: the program and, in
+`_internal`, what it needs - keep them together. It asks the same questions in the
+same order:
 
 ```
-EFIBuilderEngine.exe                        the builder
-EFIBuilderEngine.exe --check                just the hardware reading, then exit
-EFIBuilderEngine.exe --report machine.json  write this machine's report
-EFIBuilderEngine.exe --machine machine.json build for the machine in that file
+EFIBuilderEngine.exe                           # the builder
+EFIBuilderEngine.exe --check                   # just the hardware reading, then exit
+EFIBuilderEngine.exe --report machine.json     # write this machine's report
+EFIBuilderEngine.exe --machine machine.json --acpi-tables ACPI   # build for the machine in that file
 ```
 
 Smart App Control blocks this one for exactly the same reason it blocks the app;
@@ -33,26 +35,26 @@ Needs Python 3.11 and nothing else - no packages to install, no network. Works
 on Windows, Linux and macOS.
 
 ```
-python3 tools/setup.py                        the builder
-python3 tools/setup.py --check                just the hardware reading
-python3 tools/setup.py --machine machine.json build for another machine
-python3 tools/detect.py --report machine.json write this machine's report
+python3 tools/setup.py                           # the builder
+python3 tools/setup.py --check                   # just the hardware reading
+python3 tools/setup.py --machine machine.json --acpi-tables ACPI   # build for another machine
+python3 tools/detect.py --report machine.json --acpi ACPI          # write this machine's report
 ```
 
 The USB stick and the recovery download are their own tools, and the panes in
-the app are these:
+the app are these. In this order: erasing the stick takes what is on it.
 
 ```
+python3 tools/stick.py --list
+python3 tools/stick.py --prepare disk4           # erases it, once you type disk4; on a Mac
 python3 tools/recovery.py --list
 python3 tools/recovery.py --macos 12.7.6 --out /Volumes/USB
-
-python3 tools/stick.py --list
-python3 tools/stick.py --prepare disk4        erases it, and says so twice
-python3 tools/stick.py --place /Volumes/USB --efi build/EFI --recovery .
+python3 tools/stick.py --place /Volumes/USB --efi build/EFI
 ```
 
-`--prepare` only ever lists removable, external disks, never the one the
-computer booted from, and asks for the disk by its own name before it starts.
+`--list` shows removable, external disks only, never the one the computer booted
+from, and `--prepare` takes nothing else. It asks for the disk's identifier before it
+starts. On Windows and Linux it erases nothing and prints the commands.
 
 ## Formatting the stick yourself
 
@@ -75,21 +77,20 @@ as in [Make the USB stick](usb.md).
 
 - Extract `EFI-base.zip`. You get an `EFI` folder - the same one for every
   machine, because OpenCore loads only what the config names. That is also why
-  it is about 7 MB rather than a gigabyte.
+  it is about 35 MB rather than a gigabyte.
 - Open `configs.zip` and find the entry matching your hardware. Example:
   - my CPU is `i5-7200U`. It is a `Kaby Lake Mobile (Laptop)` cpu, and the laptop is an HP.
   - so I take `Laptop/HP/009 - Laptop - Kaby Lake.plist`.
   - if there is no entry for your brand, take the plain one - `Laptop/009 - Laptop - Kaby Lake.plist`.
 - Copy that file into `EFI/OC/` and rename it to `config.plist`.
-- Copy the `EFI` folder to the EFI partition of the stick.
+- Copy the `EFI` folder to the root of the stick.
 
 Nothing detects anything on this route, so nothing is added for your network
 card - see *Adding a kext by hand* below.
 
 ## Generating a config yourself
 
-To pick a different OpenCore version, or because your combination is not in the
-list, the repository generates these folders from a small set of profiles:
+When your combination is not in the list, the repository generates these folders from a small set of profiles:
 
 ```
 python3 tools/build.py --catalogue                 # list every published config
@@ -101,7 +102,7 @@ It needs nothing but Python 3.11 and a clone. See [tools/README.md](https://gith
 
 ## Adding a kext by hand
 
-The builder does this for you, and it knows 533 device ids and which kext drives
+The builder does this for you, and it knows 333 device ids and which kexts claim
 each. This is the route if you are working from the release zips, or if you have
 hardware it does not cover.
 

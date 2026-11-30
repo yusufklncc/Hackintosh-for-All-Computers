@@ -54,13 +54,13 @@ zamanı gerekmez.
   sürümleri ve iki ucu belirleyen parçalar. Seri numarası içermeyen bir rapor
   kaydeder; böylece başka yerdeki bir bilgisayar için de EFI hazırlanır.
 - **EFI** - her seferinde tek soru. Algılanan cevap işaretlidir, seçim sizindir;
-  iki uzman sorusu, siz istemedikçe algılanan cevabı alır. Her cevaba dönülebilir.
+  framebuffer sorusu, siz istemedikçe algılanan cevabı alır. Her cevaba dönülebilir.
 - **USB stick** - macOS'u belleğe koymanın üç yolu: Apple'ın recovery'si, interneti
   olmayan makine için bütün yükleyici, ya da Mac'te hazırlanan yükleyici imajı.
-- **Compatible Hardware** - 8 kategoride 738 aygıt ve buradan kimsenin yazmadığı
+- **Compatible Hardware** - 8 kategoride 738 aygıt ve başka projelerin yazdığı
   sürücüler için bir Community sekmesi: kendi sözleriyle, siz evet demeden
-  eklenmez, tek düğmeyle geri çıkarılır.
-- **Kexts** - içinde gelen 42 kext ve üstlendikleri 533 aygıt kimliği.
+  eklenmez, geri çıkarılabilir.
+- **Kexts** - içinde gelen 42 kext ve üstlendikleri 333 aygıt kimliği.
 - **About** - her cevabın nereden geldiği ve güncellemeler.
 
 <p align="center">

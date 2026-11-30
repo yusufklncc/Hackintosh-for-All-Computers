@@ -37,7 +37,12 @@ closely as you can, and do not worry about the ones that are missing.
     !!! danger "CFG Lock must be off"
         Your machine will not boot with CFG-Lock enabled. If the option is not
         in your firmware at all, enable `AppleXcpmCfgLock` under
-        **Kernel → Quirks** in the config instead.
+        **Kernel → Quirks** in the config instead - on Ivy Bridge and older,
+        `AppleCpuPmCfgLock`.
+
+    !!! warning "Resizable BAR, on Z490 and newer"
+        Enabling Above 4G may make **Resizable BAR Support** available. If it is
+        enabled, set **Booter → Quirks → ResizeAppleGpuBars** to `0`.
 
     !!! warning "CSM"
         Must be off in most cases. GPU errors and stalls like `gIO` are common

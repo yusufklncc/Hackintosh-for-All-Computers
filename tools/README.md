@@ -71,7 +71,7 @@ and identity falls back to a placeholder, each with a warning.
     python3 tools/build.py --platform laptop --cpu kaby-lake --oem hp
 
     python3 tools/verify.py   --comments      # every published config still matches
-    python3 tools/release.py  --out dist      # one zip per published config
+    python3 tools/release.py  --out dist      # every published config in one zip, the EFI in another
     python3 tools/kexts.py   check            # tree matches vendor/kexts.lock
     python3 tools/kexts.py   outdated         # ask GitHub what is newer (network)
     python3 tools/fetch_oc.py 1.0.5           # cache another OpenCore release (network)
@@ -647,7 +647,7 @@ anything.
     python3 tools/provenance.py            # every category and its source
     python3 tools/provenance.py --gaps     # only what is not covered
 
-Four kinds of source, and the counts are read off the files rather than typed,
+Five kinds of source, and the counts are read off the files rather than typed,
 so the report cannot claim coverage the repository does not have:
 
 * **derived** - read out of a machine-readable file the upstream project ships.
@@ -824,7 +824,7 @@ The advice then follows one rule:
 ## Audio
 
 `data/audio.toml` is read from AppleALC's own `Resources/<CODEC>/Info.plist` by
-`tools/audiotable.py`: 110 codecs, 697 layouts, 672 of which name the machine
+`tools/audiotable.py`: 110 codecs, 703 layouts, 678 of which name the machine
 they were contributed for.
 
 That naming is the useful part. Which layout-id works depends on the machine
@@ -892,7 +892,7 @@ release.
 `build.py` writes an EFI folder holding only what the generated config actually
 references - the ACPI tables it lists, the kexts it enables, the drivers it
 loads - so the output is one machine's EFI rather than the whole catalogue. A
-laptop build comes out around 11 MB against the 18 MB tree.
+laptop build comes out around 11 MB against the 44 MB tree.
 
 Identity is minted per build with `macserial`, which is what stops many installs
 from sharing one serial. `ROM` is left at its placeholder because it has to be
@@ -1231,7 +1231,7 @@ Every EFI in this repository carries the same binaries; only the `config.plist`
 differs, and OpenCore loads nothing the config does not name. So `release.py`
 writes two files rather than 179:
 
-    EFI-base.zip    6.4 MB   the EFI folder, everything but OC/config.plist
+    EFI-base.zip    35 MB   the EFI folder, everything but OC/config.plist
     configs.zip     0.8 MB   one config.plist per published config
 
 7 MB against the gigabyte that 179 near-identical folders would have cost. A

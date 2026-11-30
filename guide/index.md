@@ -52,15 +52,15 @@ home:
     - title: "Takes Apple's files from Apple"
       text: "Recovery and installers are downloaded from Apple, on your computer, when you ask. Nothing of Apple's is redistributed here."
     - title: "Checks what it writes"
-      text: "Every config it can produce is checked with OpenCore's own ocvalidate and held to a recorded hash, so a change cannot alter what others download without being seen."
+      text: "Every EFI it builds is checked with OpenCore's own ocvalidate, and every published config is held to a recorded hash, so a change cannot alter what others download without being seen."
     - title: "Keeps itself current"
-      text: "It asks once at start whether a newer build is out - About switches that off - and installs it only if its SHA-256 is the one listed."
+      text: "It asks once at start whether a newer build is out - About switches that off - and, when you press Install, installs it only if its SHA-256 is the one listed."
     - title: "Works from a terminal"
       text: "The window runs the same program a terminal does and draws its answers. Everything here can be done without it."
       link: "terminal/"
       more: "Without the window"
   says_title: "It says what it knows, <em>and what it does not.</em>"
-  says_lede: "The same words on every screen, and they mean the same thing on each."
+  says_lede: "The words on the Machine pane, and what each one means."
   says:
     - badge: "supported"
       tone: ok
@@ -107,24 +107,24 @@ home:
 1. [Download the program](app.md) and run it. If your system refuses to open it,
    [that is expected and takes one setting](blocked.md).
 2. [Answer the builder's questions](efi.md). It writes an `EFI` folder.
-3. [Make the USB stick](usb.md) - the program formats it, fetches Apple's
-   recovery, and copies both onto it.
+3. [Make the USB stick](usb.md) - the program fetches Apple's recovery and copies
+   both onto it; on a Mac it formats it too.
 4. [Set the BIOS up](bios.md), boot the stick, and
    [install macOS](installation.md).
 5. [Set your own ROM and serial](post-installation.md) before signing in to
    anything Apple.
 
 Everything above can also be done from a terminal, or by hand from two zip
-files. That is all on one page: [Without the window](terminal.md). It produces
-exactly the same EFI folder.
+files. That is all on one page: [Without the window](terminal.md). The terminal
+produces exactly the same EFI folder.
 
 ## What it will not do
 
 It does not guess. Where the machine can tell it something, the option is
-marked *detected* and you still choose - detection can be wrong. Two questions
-only an expert would change, the framebuffer id and a faked device-id, take the
-detected answer by themselves; they stay on screen marked as that, one click
-from being changed, and **Advanced** asks them like the rest.
+marked *detected* and you still choose - detection can be wrong. One question
+only an expert would change, the framebuffer id, takes the detected answer by
+itself; it stays on screen marked as that, one click from being changed, and
+**Advanced** asks it like the rest.
 
 It does not claim to know hardware it has no data for. `unknown` next to a
 device means no table here says anything about that device, not that it fails.

@@ -21,7 +21,7 @@ Microsoft'un kendi sayfası kuralı açıkça yazıyor:
 > *(Uygulama imzasızsa ya da imza geçersizse, Smart App Control onu güvenilmez
 > sayar ve sizi korumak için engeller.)*
 >
-> — [What is Smart App Control?](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)
+> — [Smart App Control Frequently Asked Questions](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
 O iletişim kutusunda *yine de çalıştır* yok. Tek yol anahtarı kapatmak.
 
@@ -35,7 +35,9 @@ O iletişim kutusunda *yine de çalıştır* yok. Tek yol anahtarı kapatmak.
     soruyu yanıtlıyor: *"Recent Windows updates allow Smart App Control to be
     re-enabled without requiring a clean installation."* — yani yakın tarihli
     Windows güncellemeleri, temiz kurulum gerektirmeden yeniden açılmasına izin
-    veriyor. Burada Windows 11'de denendi ve aynı anahtardan geri açıldı.
+    veriyor. Burada Windows 11'de denendi ve aynı anahtardan geri açıldı. Sayfa bir
+    şart ekliyor: isteğe bağlı tanılama verileri kapalıysa bilgisayarı sıfırlamak ya
+    da Windows'u yeniden kurmak gerekir.
 
 ### Benim gördüğüm kutu bu değil
 
@@ -69,7 +71,7 @@ reddediyor.
 
 Doğru sıra: önce bir kez deneyin, sonra izin verin.
 
-1. `HackintoshEFIBuilder.app` üzerine çift tıklayın. **Reddedilecek.** Sonraki
+1. `Hackintosh EFI Builder.app` üzerine çift tıklayın. **Reddedilecek.** Sonraki
    adımdaki kaydı oluşturan şey bu reddedilmedir.
 2. **Sistem Ayarları** → **Gizlilik ve Güvenlik**'i açın, aşağı inip
    **Güvenlik** bölümüne gelin ve uygulamanın adının yanındaki **Yine de Aç**

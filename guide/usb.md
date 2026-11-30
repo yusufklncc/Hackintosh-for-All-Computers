@@ -28,8 +28,8 @@ to trust.
 
 3. Pick the stick. It lists the removable disks it can see and says, for each,
    whether it is ready as it stands - FAT32 under GPT with room - or has to be
-   erased first. If it has to be, erase it there and type the disk's name when
-   it asks.
+   erased first. On a Mac, erase it there: it asks for the disk's identifier. On
+   Windows and Linux the pane gives the commands to run as an administrator.
 
 4. Press **Put it on the stick**. The recovery downloads straight onto the stick
    and the EFI is copied beside it:
@@ -44,14 +44,15 @@ That is the whole stick. Nothing goes inside `EFI` that was not already there,
 and the recovery folder is not inside it either - OpenCore looks for that name
 beside itself.
 
-Boot from the USB and the OpenCore picker lists **macOS Base System**. Pick it,
-and the installer downloads the rest of macOS itself.
+Boot from the USB and pick the recovery entry in OpenCore's picker. It is named
+after the stick, with *(dmg)* behind it - `USB (dmg)` - or *macOS Base System*. Pick
+it, and the installer downloads the rest of macOS itself.
 
 !!! warning "The download happens on the machine being converted"
     Not on the one that made the stick. That machine needs Ethernet, or a Wi-Fi
     card macOS already drives, while it installs.
 
-    **The USB stick pane says which of these you are**, above the three ways,
+    **The USB stick pane says which of these you are**, on its second step,
     reading it off the machine the Machine pane shows - this one, or the report
     you opened there:
 
@@ -59,8 +60,8 @@ and the installer downloads the rest of macOS itself.
     |---|---|
     | *This machine can download during the install* | Wi-Fi has a macOS driver. Nothing else to do. |
     | *Use an Ethernet cable for the install* | Your Wi-Fi has no macOS driver, but your Ethernet does. Recovery works — plug a cable in before you start. This is the common case on laptops with Realtek Wi-Fi. |
-    | *Recovery cannot finish on this machine* | Neither card is driven. The pane marks **No network** instead - see [A stick that needs no network](offline.md) - or fit a supported card. |
-    | *Not known for this machine* | No report to read. It will not guess. |
+    | *Recovery cannot finish on this machine* | No driver here takes either card, or none was found. The pane marks **No network** instead - see [A stick that needs no network](offline.md) - or fit a supported card. |
+    | *Not known for this machine* | No report to read, or no device in it. It will not guess. |
 
 Now you can boot from USB.
 

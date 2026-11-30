@@ -16,13 +16,15 @@ The fix is to take the report on the target machine and carry it over.
 1. On the machine you are building **for**, run the program and press
    **Save this machine's report** under the table on the **Machine** pane. It
    writes one small JSON file: CPU, board, graphics, PCI, USB and audio ids,
-   NVMe models.
+   NVMe models. On Windows and Linux it also saves the firmware's ACPI tables in an
+   `ACPI` folder beside it, which is what the SSDTs are written against.
 
     The EFI pane's fourth answer, *Neither - just write this machine's report*,
-    does the same thing.
+    writes the JSON without the folder.
 
-2. Copy that file to the computer you are building **on** - by USB stick, mail,
-   anything. It holds no serial numbers and no raw device dump.
+2. Copy both to the computer you are building **on**, side by side - by USB stick,
+   mail, anything. The JSON holds no serial numbers. The tables are raw firmware:
+   `MSDM` and `SLIC`, which carry the Windows licence, are left out.
 
 3. There, press **Open a report** on the Machine pane and pick the file. The
    pane then shows that machine, and the EFI and USB stick panes work for it -

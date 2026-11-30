@@ -52,15 +52,15 @@ home:
     - title: "Apple'ın dosyaları Apple'dan"
       text: "Recovery ve yükleyiciler siz isteyince, kendi bilgisayarınızda Apple'dan indirilir. Burada Apple'a ait hiçbir şey dağıtılmaz."
     - title: "Yazdığını denetler"
-      text: "Üretebildiği her config OpenCore'un kendi ocvalidate aracıyla denetlenir ve kayıtlı bir özete bağlıdır; bir değişiklik, başkalarının indirdiğini fark edilmeden değiştiremez."
+      text: "Hazırladığı her EFI OpenCore'un kendi ocvalidate aracıyla denetlenir, yayımlanan her config de kayıtlı bir özete bağlıdır; bir değişiklik, başkalarının indirdiğini fark edilmeden değiştiremez."
     - title: "Kendini güncel tutar"
-      text: "Açılışta bir kez yeni derleme olup olmadığını sorar, About'tan kapatılır. Bulduğunu yalnızca SHA-256'sı listedekiyle aynıysa kurar."
+      text: "Açılışta bir kez yeni derleme olup olmadığını sorar, About'tan kapatılır. Install'a basınca, yalnızca SHA-256'sı listedekiyle aynıysa kurar."
     - title: "Terminalden de çalışır"
       text: "Pencere, terminaldeki programın aynısını çalıştırıp cevaplarını çizer. Buradaki her şey penceresiz de yapılabilir."
       link: "terminal/"
       more: "Pencere olmadan"
   says_title: "Bildiğini söyler, <em>bilmediğini de.</em>"
-  says_lede: "Her ekranda aynı sözcükler, her birinde aynı anlamda."
+  says_lede: "Machine panelindeki sözcükler ve her birinin anlamı."
   says:
     - badge: "supported"
       tone: ok
@@ -107,24 +107,24 @@ home:
 1. [Programı indirin](app.md) ve çalıştırın. Sisteminiz açmayı reddederse
    [bu beklenen bir şey ve tek ayarla çözülüyor](blocked.md).
 2. [Builder'ın sorularını yanıtlayın](efi.md). Bir `EFI` klasörü yazar.
-3. [USB belleği hazırlayın](usb.md) — program biçimlendirir, Apple'ın recovery
-   sürümünü indirir ve ikisini de kopyalar.
+3. [USB belleği hazırlayın](usb.md) — program Apple'ın recovery sürümünü indirir ve
+   ikisini de kopyalar; Mac'te belleği biçimlendirir de.
 4. [BIOS'u ayarlayın](bios.md), bellekten açın ve
    [macOS'u kurun](installation.md).
 5. Apple hesabınıza girmeden önce
    [kendi ROM ve seri numaranızı ayarlayın](post-installation.md).
 
 Yukarıdakilerin hepsi terminalden de, ya da iki zip dosyasından elle de
-yapılabilir. Hepsi tek sayfada: [Pencere olmadan](terminal.md). Sonuçta çıkan
-EFI klasörü birebir aynıdır.
+yapılabilir. Hepsi tek sayfada: [Pencere olmadan](terminal.md). Terminalden
+çıkan EFI klasörü birebir aynıdır.
 
 ## Yapmayacağı şeyler
 
 **Tahmin etmez.** Makine bir şeyi söyleyebiliyorsa seçenek *detected* diye
 işaretlenir, seçimi yine siz yaparsınız — tespit yanılabilir. Yalnızca bir
-uzmanın değiştireceği iki soru, framebuffer kimliği ve taklit device-id,
-algılanan cevabı kendiliğinden alır; böyle işaretli olarak ekranda kalırlar, tek
-tıkla değiştirilirler, **Advanced** da onları diğerleri gibi sorar.
+uzmanın değiştireceği bir soru, framebuffer kimliği, algılanan cevabı kendiliğinden
+alır; böyle işaretli olarak ekranda kalır, tek tıkla değiştirilir, **Advanced** da
+onu diğerleri gibi sorar.
 
 **Veri sahibi olmadığı donanımı biliyormuş gibi yapmaz.** Bir aygıtın yanındaki
 `unknown`, buradaki hiçbir tablonun o aygıt hakkında bir şey söylemediği

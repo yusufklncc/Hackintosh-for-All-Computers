@@ -53,14 +53,14 @@ it runs. Keep them together. No .NET, no Python, no runtime of any kind.
   machine can run and the part that sets each end. Saves a report with no serial
   numbers, so an EFI can be built for a computer that is somewhere else.
 - **EFI** - one question at a time. What was detected is marked and you still
-  choose; the two expert questions take the detected answer unless you ask for
-  them, and any answer can be gone back to.
+  choose; the framebuffer takes the detected answer unless you ask for
+  it, and any answer can be gone back to.
 - **USB stick** - three ways to get macOS on it: Apple's recovery, the whole
   installer for a machine with no network, or an installer image made on a Mac.
 - **Compatible Hardware** - 738 devices across 8 categories, and a Community tab
-  for drivers nobody here wrote: in their own words, never added unless you say
-  yes, and taken out again with one button.
-- **Kexts** - the 42 kexts inside, and the 533 device ids they claim.
+  for drivers other projects write: in their own words, never added unless you say
+  yes, and taken out again.
+- **Kexts** - the 42 kexts inside, and the 333 device ids they claim.
 - **About** - where every answer came from, and the updates.
 
 <p align="center">

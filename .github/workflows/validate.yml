@@ -264,8 +264,17 @@ jobs:
           python3 tools/setup.py $NONE --acpi-tables tools/fixtures/acpi \
             --answers 2,10,3,9 --out /tmp/autossdt/EFI
           ls /tmp/autossdt/EFI/OC/ACPI/
-          test -f /tmp/autossdt/EFI/OC/ACPI/SSDT-EC.aml
           test -f /tmp/autossdt/EFI/OC/ACPI/SSDT-PLUG.aml
+          # a laptop: its own embedded controller is left, so no SSDT that
+          # replaces it, and the profile's stays
+          if [ -e /tmp/autossdt/EFI/OC/ACPI/SSDT-EC.aml ]; then
+            echo "a laptop's embedded controller was replaced"; exit 1
+          fi
+          test -f /tmp/autossdt/EFI/OC/ACPI/SSDT-EC-USBX-LAPTOP.aml
+          # and a desktop, which macOS needs it faked on
+          python3 tools/setup.py $NONE --acpi-tables tools/fixtures/acpi \
+            --answers 1,1,9,6,8 --out /tmp/autossdt-desktop/EFI
+          test -f /tmp/autossdt-desktop/EFI/OC/ACPI/SSDT-EC.aml
           python3 tools/kextorder.py /tmp/autossdt/EFI/OC/config.plist
 
       - name: Every kext is listed after the ones it needs

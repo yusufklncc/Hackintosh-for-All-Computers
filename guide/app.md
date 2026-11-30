@@ -19,7 +19,7 @@ unzip it, and run it.
     `HackintoshEFIBuilder-osx-arm64.zip` for Apple silicon,
     `HackintoshEFIBuilder-osx-x64.zip` for Intel.
 
-    Unzip it, drag `HackintoshEFIBuilder.app` into your Applications folder,
+    Unzip it, drag `Hackintosh EFI Builder.app` into your Applications folder,
     and open it from there.
 
 === "Linux"
@@ -60,10 +60,13 @@ together with the part that sets that floor.
 `unknown` means no table here claims the device - not that it fails.
 
 Under the table, **Save this machine's report** reads this machine into a single
-JSON file and dumps its ACPI tables beside it - the file to carry to the
-computer you build on. It holds no serial numbers and no raw device dump, so it
-is safe to send to someone who is helping you. **Open a report** does the other
-half: the pane then shows that machine, and the EFI builder and the USB stick
+JSON file and, on Windows and Linux, saves its ACPI tables in an `ACPI` folder
+beside it - carry both to the computer you build on. The JSON holds no serial
+numbers and is safe to send to someone who is helping you. The tables are the
+firmware's own, as they are: the two that carry a Windows licence, `MSDM` and
+`SLIC`, are left out, and the rest can still name the maker and the board. **Open a
+report** does the other half: the pane then shows that machine, and the EFI
+builder - with the tables, when they are beside the report - and the USB stick
 advice are about it too.
 
 [Building for another machine :material-arrow-right:](another-machine.md){ .md-button }
@@ -74,8 +77,8 @@ advice are about it too.
 ### EFI
 
 Asks the questions, one at a time, and writes the EFI folder. Where the machine
-can tell it something the option is marked *detected* and you still choose; the
-two expert questions take the detected answer unless **Advanced** is ticked. Any
+can tell it something the option is marked *detected* and you still choose; which
+framebuffer takes the detected answer unless **Advanced** is ticked. Any
 answer can be gone back to, and it ends with what was written and what is left
 to do by hand.
 
@@ -97,24 +100,26 @@ fits the machine being installed:
   network macOS can use. See [A stick that needs no network](offline.md).
 - **Installer image** - from an Install macOS app, with legacy BIOS boot, as an
   image balenaEtcher writes to any stick. macOS only, because Apple's
-  `createinstallmedia` is a Mac program; it is the one place that asks for an
-  administrator password, and it shows the script first. See
+  `createinstallmedia` is a Mac program; it asks for an
+  administrator password, and shows the script first. See
   [Building the stick on a Mac](mac-installer.md).
 
 Which way is marked comes from the machine's network: recovery pulls macOS down
 *on that machine*, so a laptop whose only card is a Realtek Wi-Fi boots the
 installer and then stops. If its Ethernet is driven it says to use a cable.
 
-It lists removable disks only, never the one the computer booted from, erases
-in the layout the chosen way needs, and asks for the disk by its own name
-before it starts.
+It lists removable disks only, never the one the computer booted from; when it
+cannot tell which that is, it lists none. On a Mac it erases in the layout the
+chosen way needs, once the disk's identifier has been typed, and only if the disk
+is still the one that was listed. On Windows and Linux it erases nothing: it gives
+the commands.
 
 ![The USB stick pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb.png#only-dark)
 ![The USB stick pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/usb-light.png#only-light)
 
 ### Compatible Hardware
 
-Lists 738 devices across 8 categories - everything this repository knows -
+Lists 738 devices across 8 categories - what this EFI has an answer for -
 searchable by name, id or kext, and filterable by category, vendor and support.
 It is read out of the same tables a build reads, so it cannot drift from what
 the builder would do.
@@ -125,7 +130,7 @@ licence, who uploaded the file, what it needs and what it cannot sit beside.
 *AI-written* and *AI-assisted* are shown with what they rest on, and **Report
 how it ran** opens an issue with your processor and matching device ids filled
 in, for you to read before sending. Recommended means somebody named has run it;
-the rest are experimental by their own account. See
+the rest are experimental by their own account, or only watched. See
 [Drivers somebody else is writing](compatibility.md#drivers-somebody-else-is-writing).
 
 ![The Community tab](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/community.png#only-dark)
@@ -140,7 +145,7 @@ Lists the 42 kexts that ship inside the program, with the project each comes
 from, its version, its licence, and how many device ids it claims - read out of
 the kexts themselves rather than from a list somebody kept. They are filed by
 what they are for, and one that matches no device says what it does in its own
-project's words.
+project's words, where the project has any.
 
 ![The Kexts pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts.png#only-dark)
 ![The Kexts pane](https://raw.githubusercontent.com/yusufklncc/Hackintosh-for-All-Computers/main/Resources/App/kexts-light.png#only-light)
@@ -157,7 +162,7 @@ its packages are rebuilt, so it compares the commit each was built from - and
 if one is, an **Update available** button appears in the sidebar. **Install
 it** downloads the package for your system, refuses it unless its SHA-256 is the
 one the release lists, closes the program, swaps in the new one and opens it
-again. Only the program is replaced: an EFI, a report or a recovery you made
+again; if the swap fails the old one is put back, and says why. Only the program is replaced: an EFI, a report or a recovery you made
 beside it stays. Because the program downloads it itself, Windows and macOS do
 not ask to allow it again. The check at start can be switched off there, and
 **Check now** asks on demand.
@@ -178,9 +183,11 @@ connection:
 | It opens | GitHub | Whether a newer build is out. **About** switches it off |
 | You press **Install it** | GitHub | The update, refused unless its SHA-256 is the one listed |
 | You fetch a recovery, or ask which macOS is current | Apple | About 700 MB; the list |
-| You pick **No network** on the USB stick pane | Apple, GitHub | The list of installers, the one you choose, and UnPlugged |
+| You pick **No network** on the USB stick pane | Apple, GitHub | The list of installers, the one you choose, the recovery that boots it, and UnPlugged |
 | You say yes to a community driver | GitHub | Its release and what its steps fetch, each at a recorded SHA-256 |
 | You add Intel Wi-Fi for a macOS the build inside does not cover | GitHub | That AirportItlwm build, refused unless its SHA-256 is the one recorded |
 
-Opening a project or a report form goes through your browser. Nothing about
-your machine is sent by any of these.
+None of these sends anything about your machine. Opening a project goes through
+your browser, and so does **Report how it ran**: that form's address carries your
+processor and the matching device ids to GitHub as it opens, for you to read
+before you send it.

@@ -19,8 +19,9 @@ Bu uzun yol. Şu durumda tercih edin:
   yükleyicisini tercih ediyorsunuz.
 
 !!! danger "Başlamadan önce `USB` ya da `EFI` adlı ne varsa çıkarın"
-    Hem program (v1.0.8 ve öncesi) hem de bu sayfadaki komutlar yeni imajı bu iki
-    adla bulur. `USB` adlı bir bellek takılıysa `createinstallmedia` **onu**
+    Bu sayfadaki komutlar yeni imajı bu iki adla bulur. Program ise birimlerin yerini
+    imajın kendi diskine sorar; 30 Kasım 2026 derlemesinden itibaren bunların hiçbirine
+    ihtiyacı yok. Elle yaparken: `USB` adlı bir bellek takılıysa `createinstallmedia` **onu**
     silebilir. `EFI` adlı bir birim bağlıysa — hackintosh'ta çoğu zaman sistemin
     açıldığı EFI bölümü — içindeki `EFI` klasörü değiştirilebilir.
 
@@ -30,11 +31,13 @@ Bu uzun yol. Şu durumda tercih edin:
     **USB stick** panelini açın, **Installer image** yolunu seçin, yükleyici
     uygulamasını gösterin; bu sayfadaki
     her adımı tek seferde çalıştırır: imajı boyutlandırır, böler,
-    `createinstallmedia`'yı çağırır, BIOS makinede açılabilir yapar, EFI
-    klasörünü kopyalar ve imajı size bırakır.
+    `createinstallmedia`'yı çağırır, BIOS makinede açılabilir yapar, orada
+    seçtiğiniz EFI klasörünü kopyalar — sizin yerinize seçilmez — ve imajı size
+    bırakır.
 
     macOS bir kez yönetici parolası sorar — iki adım onsuz yapılamıyor — ve
-    panel onaylamadan önce çalışacak betiği aynen gösterir.
+    panel onaylamadan önce betiği gösterir; imajın diskinin bağlanınca alacağı
+    numaranın yerinde `N` vardır.
 
     **Bu sayfanın geri kalanı aynı işin elle yapılışı.** Panelin ne yaptığını
     bilmek istiyorsanız, ayrıcalıklı kısmı kendiniz çalıştırmayı tercih
@@ -244,7 +247,7 @@ Bu kısmın Apple ile ilgisi yok. UEFI makinede tamamen atlayabilirsiniz — 7.
 adımda EFI klasörünü kopyalayıp durun.
 
 OpenCore, BIOS makineyi **DuetPkg** ile açar: MBR'den yüklenen bir UEFI ortamı.
-Parçalar bu depoda değil, OpenCore sürümünde geliyor:
+Parçalar OpenCore sürümünde geliyor; 64-bit olanlar programın içinde de var:
 
 1. [acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg/releases)
    sayfasından `OpenCore-<sürüm>-RELEASE.zip` indirip açın. **EFI klasörünüzün
@@ -301,17 +304,17 @@ hdiutil detach /dev/disk4
 
 === "Bu Mac'ten"
 
-    `asr` yerel yol ve bölüm haritasını da kopyalıyor, yani bellek imajın
-    olduğu gibi çıkıyor: MBR, iki bölüm, açılış kaydı, hepsi.
+    Dosya düz bir sektör imajı (nedeni diğer sekmede), bu yüzden `dd` onu olduğu
+    gibi yazar: MBR, iki bölüm, açılış kaydı, hepsi.
 
     ```
     diskutil list                       # belleği bulun, iki kere kontrol edin
-    sudo asr restore --source installer.dmg --target /dev/disk5 \
-      --erase --noprompt
+    diskutil unmountDisk /dev/disk5
+    sudo dd if=installer.dmg of=/dev/rdisk5 bs=4m
     ```
 
-    **`--erase` hedefteki her şeyi yok eder.** Return'e basmadan önce aygıt
-    numarasını sesli okuyun.
+    **`dd`, `of=` neyi gösteriyorsa sormadan üzerine yazar.** Return'e basmadan önce
+    aygıt numarasını sesli okuyun.
 
 === "Her yerden, balenaEtcher ile"
 

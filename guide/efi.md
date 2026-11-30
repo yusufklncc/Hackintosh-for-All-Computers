@@ -8,12 +8,11 @@ Open the **EFI** pane and press start. It asks a handful of questions and
 writes the folder.
 
 Where it can read the answer off your machine it marks it *detected*, and you
-still press Continue on it - detection can be wrong. Two questions only an
-expert would change, **Which framebuffer id?** and **Fake the device-id?**, are
-the exception in the window: they take the detected answer, or no, unless
-**Advanced** is ticked. The terminal asks every one.
+still press Continue on it - detection can be wrong. One question only an
+expert would change, **Which framebuffer id?**, is the exception in the window: it
+takes the detected answer unless **Advanced** is ticked. The terminal asks every one.
 
-Every answer stays above the question as a numbered chip, those two marked
+Every answer stays above the question as a numbered chip, that one marked
 *detected*. Click one, or **Back**, to return to that question: the answers
 before it are given again for you. What the engine prints on the way is under
 **Show details**.
@@ -38,9 +37,8 @@ Hardware for macOS  from this machine
   Wi-Fi        Intel Wi-Fi                               supported     AirportItlwm.kext  [8086:08b3]
   Bluetooth    Intel Bluetooth                           supported     IntelBluetoothFirmware.kext
   Storage      no NVMe                                   -             nothing to add
-  Trackpad     Alps Pointing-device                      supported     on PS/2, which VoodooPS2 covers
+  Trackpad     Alps Pointing-device                      supported     on PS/2
   Camera       TOSHIBA Web Camera - FHD                  supported     USB, so the class driver handles it
-  Card reader  Realtek PCIE CardReader                   unknown       no support data for card readers
 
   Nothing here is known to be unsupported.
 ```
@@ -63,28 +61,33 @@ build.
        4) Neither - just write this machine's report, to build for it elsewhere
       > 1
 
-[2/5] What kind of machine is this?
+[2] Use what was detected, or answer for yourself?
+       1) Use it
+       2) Answer for myself
+      > 2
+
+[3] What kind of machine is this?
       detected: Laptop
        1) Desktop
        2) Laptop <- detected
       > 2
 
-[3/5] Which CPU generation?
+[4/6] Which CPU generation?
       detected: Kaby Lake
       ...
       10) Kaby Lake <- detected
       > 10
 
-[4/5] Board or laptop brand?
-      detected: hp
+[5/6] Board or laptop brand?
+      detected: HP
        3) HP <- detected
       > 3
 
-[5/5] Which macOS are you installing?
+[6/6] Which macOS are you installing?
       ...
 ```
 
-The **first** question matters because the USB stick is usually made on a
+Answering **Use it** skips the next three. The **first** question matters because the USB stick is usually made on a
 computer that already works, not on the one being built for. See [Building for
 another machine](another-machine.md).
 
@@ -111,30 +114,34 @@ them can be declined.
 
 -   **SSDTs**
 
-    It opens SSDTTime inside the window for the patches your platform needs, and
-    you work through that tool's own menu right there.
+    SSDTTime works out from the machine's own ACPI tables what it can without
+    asking, says what came of each, and then asks whether to open its menus for
+    the rest. A laptop's embedded controller is left as it is.
 
 -   **USB ports**
 
-    Mapping them now, on this machine, produces the port map macOS needs instead
-    of the generic one.
+    On Windows, and only when the EFI is for that machine: mapping them there and
+    then produces the port map macOS needs instead of the generic one. Anywhere
+    else, a map you made is given with `--usb-map`.
 
 -   **Framebuffer and device-id**
 
-    On Intel graphics it offers the framebuffer id for your chip, and where
-    WhateverGreen's documentation says a fake device-id is required - Ice Lake
-    G1 parts among them - it offers that too, quoting the sentence it came from.
+    On Intel graphics it offers the framebuffer id for your chip. Where the chip
+    is one WhateverGreen does not list as it is, it asks whether to fake the
+    device-id, quoting the sentence - or, where there is none, naming who reported
+    what worked.
 
 -   **Trackpad**
 
-    An I²C or SMBus trackpad gets asked about separately, because PS/2 and SMBus
-    want different kexts.
+    An SMBus trackpad is asked about on its own, because PS/2 and SMBus want
+    different kexts. I²C goes with the network cards' question, below.
 
 </div>
 
-## Network cards
+## Network cards, and what goes with them
 
-Last, because without one the machine cannot finish the install:
+The network cards the machine has, an NVMe drive's kext and an I²C trackpad's, in
+one question:
 
 ```
   Ethernet
@@ -152,11 +159,15 @@ Choosing **every version** puts each kext in with the macOS range it applies to
 and lets OpenCore load the right one, so one EFI boots any of them. Choosing
 **one version** puts in only what that release needs.
 
-Intel Wi-Fi is the exception: it is built separately for each macOS, so it
-always asks which.
+Intel Wi-Fi is the exception: it is built separately for each macOS, so it goes in
+for the one you named. **No** leaves out everything the question covered, the NVMe
+and trackpad kexts too.
 
 ---
 
-Then it writes the `EFI` folder and offers to open it.
+Then it writes the `EFI` folder. An EFI that was there is kept beside it as
+`EFI-previous`; a folder with anything else in it - another system's boot files, your
+own - is refused and left alone. Community drivers the machine matches are asked
+about last, one by one, and the window offers to open the folder.
 
 [Make the USB stick :material-arrow-right:](usb.md){ .md-button .md-button--primary }

@@ -5,7 +5,8 @@ title: First boot
 # First boot
 
 Select the USB from your computer's boot menu. The OpenCore screen comes up;
-press ++enter++ on **Install macOS "Sonoma"**, or whichever release yours is.
+press ++enter++ on the installer: **Install macOS "Sonoma"** on a full installer, and on a
+recovery stick the entry that ends in *(dmg)*, or *macOS Base System*.
 
 Text will start flowing down the screen. That is *verbose* mode, showing what
 happens as the machine boots. If it keeps moving you are fine - after a while

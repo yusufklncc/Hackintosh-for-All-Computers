@@ -20,8 +20,9 @@ This is the long way round. Take it when:
   ready image somebody else prepared.
 
 !!! danger "Before you start, unmount anything called `USB` or `EFI`"
-    Both the program, in v1.0.8 and earlier, and the commands on this page find
-    the new image by those two names. If a stick called `USB` is plugged in,
+    The commands on this page find the new image by those two names. The program
+    asks the image's own disk where its volumes are, and needs none of this from the
+    build of 30 November 2026 on. By hand: if a stick called `USB` is plugged in,
     `createinstallmedia` can erase **that** one. If a volume called `EFI` is
     mounted - on a hackintosh, often the EFI partition it boots from - the `EFI`
     folder on it can be replaced.
@@ -32,12 +33,12 @@ This is the long way round. Take it when:
     Open the **USB stick** pane, choose **Installer image**, point it at the
     installer app, and it runs
     every step on this page in one go: sizes the image, partitions it, calls
-    `createinstallmedia`, makes it bootable on a BIOS machine, copies the EFI
-    folder in, and leaves you the image.
+    `createinstallmedia`, makes it bootable on a BIOS machine, copies in the EFI
+    folder you choose there - none is chosen for you - and leaves you the image.
 
     macOS asks for an administrator password once - two of the steps cannot be
-    done without it - and the pane shows the exact script before you approve
-    it.
+    done without it - and the pane shows the script before you approve it, with
+    `N` for the number the image's disk gets when it is attached.
 
     **The rest of this page is that same job by hand**, which is worth reading
     if you want to know what the pane is doing, if you would rather run the
@@ -247,7 +248,7 @@ This is the part that has nothing to do with Apple. On a UEFI machine you can
 skip it entirely - copy the EFI folder in step 7 and stop.
 
 OpenCore boots a BIOS machine through **DuetPkg**, a UEFI environment loaded
-from the MBR. The pieces come in the OpenCore release, not in this repository:
+from the MBR. The pieces come in the OpenCore release; the program carries the 64-bit ones too:
 
 1. Download `OpenCore-<version>-RELEASE.zip` from
    [acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg/releases)
@@ -304,18 +305,17 @@ hdiutil detach /dev/disk4
 
 === "From this Mac"
 
-    `asr` is the native route and copies the partition map with it, so the
-    stick comes out exactly as the image was: MBR, both partitions, the boot
-    record and all.
+    The file is a flat sector image (the other tab says why), so `dd` writes it as
+    it is: MBR, both partitions, the boot record and all.
 
     ```
     diskutil list                       # find the stick, and check twice
-    sudo asr restore --source installer.dmg --target /dev/disk5 \
-      --erase --noprompt
+    diskutil unmountDisk /dev/disk5
+    sudo dd if=installer.dmg of=/dev/rdisk5 bs=4m
     ```
 
-    **`--erase` destroys everything on the target.** Read the device number out
-    loud before pressing return.
+    **`dd` overwrites whatever `of=` names, without a question.** Read the device
+    number out loud before pressing return.
 
 === "From anywhere, with balenaEtcher"
 

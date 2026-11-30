@@ -2551,7 +2551,9 @@ def what_the_readme_shows():
     # the numbers beside those pictures are the program's own
     devices = inventory.devices()
     kexts = inventory.kexts()['kexts']
-    claimed = sum(k['devices'] for k in kexts if k.get('devices'))
+    # each id once: two kexts that claim one device are one device
+    import ocgen as _toml
+    claimed = len({i for d in _toml.read_toml(Path('data/hardware.toml'))['driver'] for i in d['ids']})
     # the In this EFI tab: somebody else's drivers are a tab of their own
     shipped = [d for d in devices['devices'] if d['status'] != 'third-party']
     for count, what in ((len(shipped), 'devices'),

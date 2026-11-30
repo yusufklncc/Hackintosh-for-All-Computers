@@ -7,12 +7,11 @@ title: EFI'nizi alın
 **EFI** panelini açın ve başlata basın. Birkaç soru sorar ve klasörü yazar.
 
 Cevabı makinenizden okuyabildiği yerde onu *detected* diye işaretler, devam
-etmek yine sizdedir — tespit yanılabilir. Pencerede iki soru istisnadır; bunları
-yalnızca bir uzman değiştirir: **Which framebuffer id?** ve **Fake the
-device-id?**. **Advanced** işaretli değilse algılanan cevabı, o yoksa hayırı
-alırlar. Terminal hepsini sorar.
+etmek yine sizdedir — tespit yanılabilir. Pencerede bir soru istisnadır; onu
+yalnızca bir uzman değiştirir: **Which framebuffer id?**. **Advanced** işaretli
+değilse algılanan cevabı alır. Terminal hepsini sorar.
 
-Her cevap sorunun üstünde numaralı bir etiket olarak kalır, bu ikisi *detected*
+Her cevap sorunun üstünde numaralı bir etiket olarak kalır, bu soru *detected*
 diye işaretlidir. Birine ya da **Back**'e tıklayınca o soruya dönersiniz;
 öncesindeki cevaplar sizin yerinize yeniden verilir. Motorun bu sırada
 yazdıkları **Show details** altındadır.
@@ -36,9 +35,8 @@ Hardware for macOS  from this machine
   Wi-Fi        Intel Wi-Fi                               supported     AirportItlwm.kext  [8086:08b3]
   Bluetooth    Intel Bluetooth                           supported     IntelBluetoothFirmware.kext
   Storage      no NVMe                                   -             nothing to add
-  Trackpad     Alps Pointing-device                      supported     on PS/2, which VoodooPS2 covers
+  Trackpad     Alps Pointing-device                      supported     on PS/2
   Camera       TOSHIBA Web Camera - FHD                  supported     USB, so the class driver handles it
-  Card reader  Realtek PCIE CardReader                   unknown       no support data for card readers
 
   Nothing here is known to be unsupported.
 ```
@@ -61,28 +59,33 @@ sizde kalır.
        4) Neither - just write this machine's report, to build for it elsewhere
       > 1
 
-[2/5] What kind of machine is this?
+[2] Use what was detected, or answer for yourself?
+       1) Use it
+       2) Answer for myself
+      > 2
+
+[3] What kind of machine is this?
       detected: Laptop
        1) Desktop
        2) Laptop <- detected
       > 2
 
-[3/5] Which CPU generation?
+[4/6] Which CPU generation?
       detected: Kaby Lake
       ...
       10) Kaby Lake <- detected
       > 10
 
-[4/5] Board or laptop brand?
-      detected: hp
+[5/6] Board or laptop brand?
+      detected: HP
        3) HP <- detected
       > 3
 
-[5/5] Which macOS are you installing?
+[6/6] Which macOS are you installing?
       ...
 ```
 
-**Birinci** soru önemli, çünkü USB bellek genellikle zaten çalışan bir
+**Use it** cevabı sonraki üçünü atlar. **Birinci** soru önemli, çünkü USB bellek genellikle zaten çalışan bir
 bilgisayarda hazırlanır; kurulum yapılacak makinede değil. Bkz.
 [Başka bir makine için kurmak](another-machine.md).
 
@@ -109,31 +112,33 @@ reddedilebilir.
 
 -   **SSDT'ler**
 
-    Platformunuzun ihtiyacı olan yamalar için SSDTTime'ı pencerenin içinde açar;
-    o aracın kendi menüsünü orada gezersiniz.
+    SSDTTime, makinenin kendi ACPI tablolarından sormadan çıkarabildiklerini
+    çıkarır, her birinin sonucunu söyler, kalanı için menülerini açıp açmayacağını
+    sorar. Dizüstünün gerçek denetleyicisine (EC) dokunulmaz.
 
 -   **USB portları**
 
-    Portları şimdi, bu makinede eşlemek, genel olanı yerine macOS'un ihtiyaç
-    duyduğu port haritasını üretir.
+    Windows'ta, ve yalnızca EFI o makine içinse: portları orada eşlemek, genel
+    olanı yerine macOS'un ihtiyaç duyduğu port haritasını üretir. Başka her yerde,
+    elinizdeki harita `--usb-map` ile verilir.
 
 -   **Framebuffer ve device-id**
 
-    Intel grafiklerde yongaya uygun framebuffer kimliğini teklif eder;
-    WhateverGreen'in belgeleri sahte bir device-id gerektiğini söylüyorsa —
-    Ice Lake G1 parçaları da bunlara dahil — onu da teklif eder, ve geldiği
-    cümleyi alıntılayarak.
+    Intel grafiklerde yongaya uygun framebuffer kimliğini teklif eder. Yonga
+    WhateverGreen'in olduğu gibi listelediklerinden değilse, sahte bir device-id
+    isteyip istemediğinizi cümleyi alıntılayarak sorar; cümle yoksa neyin
+    çalıştığını bildireni adıyla anar.
 
 -   **Trackpad**
 
-    I²C veya SMBus bir trackpad ayrıca sorulur, çünkü PS/2 ile SMBus farklı
-    kext'ler ister.
+    SMBus bir trackpad ayrıca sorulur, çünkü PS/2 ile SMBus farklı kext'ler
+    ister. I²C, aşağıdaki ağ kartları sorusuyla birlikte gelir.
 
 </div>
 
-## Ağ kartları
+## Ağ kartları ve yanındakiler
 
-En sonda, çünkü ağ kartı olmadan makine kurulumu bitiremez:
+Makinedeki ağ kartları, NVMe diskin kext'i ve I²C trackpad'inki, tek soruda:
 
 ```
   Ethernet
@@ -151,11 +156,15 @@ Add these to the EFI?
 koyar ve doğru olanı yüklemeyi OpenCore'a bırakır; böylece tek EFI hepsini açar.
 **Tek sürüm** seçeneği yalnızca o sürümün ihtiyacı olanı koyar.
 
-Intel Wi-Fi istisnadır: her macOS için ayrı derlenir, bu yüzden her zaman hangisi
-olduğunu sorar.
+Intel Wi-Fi istisnadır: her macOS için ayrı derlenir, bu yüzden söylediğiniz sürüm
+için konur. **No**, sorunun kapsadığı her şeyi dışarıda bırakır; NVMe ve trackpad
+kext'lerini de.
 
 ---
 
-Sonra `EFI` klasörünü yazar ve açmayı teklif eder.
+Sonra `EFI` klasörünü yazar. Orada duran bir EFI, yanında `EFI-previous` olarak
+saklanır; içinde başka bir şey olan klasör — başka bir sistemin açılış dosyaları,
+sizin dosyalarınız — reddedilir ve ona dokunulmaz. Makineye uyan topluluk sürücüleri
+en sonda tek tek sorulur; pencere klasörü açmayı teklif eder.
 
 [USB belleği hazırlayın :material-arrow-right:](usb.md){ .md-button .md-button--primary }

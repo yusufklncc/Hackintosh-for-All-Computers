@@ -19,7 +19,7 @@ kurulu. UnPlugged, recovery içinde Apple'ın kurulum paketinden
 | Bölüm | Boyut | İçine giden |
 |---|---|---|
 | `OPENCORE`, FAT32 | 1 GB | `EFI` ve `com.apple.recovery.boot` |
-| `UNPLUGGED`, ExFAT | kalanı | `InstallAssistant.pkg` ve yanındaki dosyalar, `UnPlugged.command`, Sonoma ve sonrası için o sürümün `BaseSystem.dmg`'si |
+| `UNPLUGGED`, ExFAT | kalanı | `InstallAssistant.pkg` — High Sierra'dan Catalina'ya `InstallESDDmg.pkg` — ve yanındaki dosyalar, `UnPlugged.command`, `install.sh`, Sonoma ve sonrası için o sürümün `BaseSystem.dmg`'si |
 
 Apple'ın Intel Mac'ler için hâlâ sunduğu her yapı listelenir; High Sierra'dan
 Tahoe'ya, eski ara sürümler dahil. Kurulum paketi 6–19 GB arası; **16 GB veya
@@ -33,7 +33,7 @@ Tahoe'ya, eski ara sürümler dahil. Kurulum paketi 6–19 GB arası; **16 GB ve
 ## Programda
 
 1. **USB stick** panelini açın ve **No network** yolunu seçin. Kurulum yapılacak
-   makinede macOS altında bağlanan hiçbir şey yoksa *for this machine* diye
+   makinedeki hiçbir ağ kartının burada sürücüsü yoksa *for this machine* diye
    işaretlidir.
 2. macOS'u seçin. Apple'ın Intel Mac'ler için hâlâ sunduğu her yapı listelenir.
 3. Belleği seçin ve orada silin: **No network** seçiliyken silme, bunun için
@@ -46,7 +46,8 @@ Her şey yeniden indirilir:
 
 - kurulum paketi Apple'ın yazılım güncelleme kataloğundan,
   [gibMacOS](https://github.com/corpnewt/gibMacOS) ile;
-- recovery Apple'dan, recovery yolundaki gibi;
+- recovery Apple'dan, recovery yolundaki gibi — High Sierra'dan Catalina'ya ise
+  kurulum paketinin kendi içinden;
 - `UnPlugged.command` corpnewt'in deposundan, buraya eklenmeden önce okunan
   kopyayla karşılaştırılarak.
 
@@ -54,7 +55,8 @@ Apple'a ait hiçbir şey bu depoda ya da indirmelerinde yer almaz.
 
 İndirme yarıda kalırsa ya da pencere kapanırsa aynı macOS ve aynı bellekle düğmeye
 tekrar basın: yarım kalan dosya kaldığı yerden devam eder, bellekte zaten olan
-recovery yeniden indirilmez, yalnızca doğrulanır.
+recovery yeniden indirilmez, yalnızca doğrulanır. Başka bir macOS seçerseniz recovery
+yeniden iner: bellek hangisini taşıdığını bilir.
 
 İndirme bitince kurulum paketi, Apple'ın kataloğunda onun için yayımladığı bütünlük
 verisiyle karşılaştırılır: her 10 MB için bir SHA-256. Uyuşmayan bir parça varsa
@@ -97,8 +99,8 @@ olduğu gibi açar. O zaman UnPlugged'ı kendiniz cevaplayın:
 - dosyaların nasıl yerleştirileceği için **2**, Copy;
 - devam etmek için `y`.
 
-Kurulum bundan sonra her zamanki gibi devam eder. Bitince
-[İlk açılış](first-boot.md) ile devam edin.
+Kurulum bundan sonra her zamanki gibi devam eder:
+[macOS yükleme adımlarındaki yeniden başlatmalardan](installation.md) sürdürün.
 
 ## Pencere olmadan
 

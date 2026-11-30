@@ -28,8 +28,8 @@ devreye giren cevap.
 
 3. Belleği seçin. Gördüğü çıkarılabilir diskleri listeler ve her biri için,
    olduğu gibi hazır mı — GPT altında yeterli yeri olan FAT32 — yoksa önce
-   silinmesi mi gerekiyor, söyler. Gerekiyorsa orada silin ve sorduğunda diskin
-   adını yazın.
+   silinmesi mi gerekiyor, söyler. Mac'te orada silin: diskin kimliğini yazmanızı
+   ister. Windows ve Linux'ta panel, yönetici olarak çalıştıracağınız komutları verir.
 
 4. **Put it on the stick** düğmesine basın. Recovery doğrudan belleğe iner, EFI
    de yanına kopyalanır:
@@ -43,14 +43,14 @@ devreye giren cevap.
 Belleğin tamamı bu. `EFI` içine zaten orada olmayan hiçbir şey girmez, recovery
 klasörü de onun içinde değildir — OpenCore o adı kendi yanında arar.
 
-USB'den açtığınızda OpenCore seçicisi **macOS Base System** satırını gösterir.
-Onu seçin; yükleyici macOS'un kalanını kendisi indirir.
+USB'den açıp OpenCore seçicisinde recovery satırını seçin. Adı belleğin adı ve
+ardından *(dmg)* olur — `USB (dmg)` — ya da *macOS Base System*. Onu seçin; yükleyici macOS'un kalanını kendisi indirir.
 
 !!! warning "İndirme, kurulum yapılan makinede olur"
     Belleği hazırlayan makinede değil. O makinenin kurulum sırasında Ethernet'e,
     ya da macOS'un zaten sürdüğü bir Wi-Fi kartına ihtiyacı var.
 
-    **USB stick paneli hangisi olduğunuzu söylüyor**, üç yolun hemen üstünde;
+    **USB stick paneli hangisi olduğunuzu söylüyor**, ikinci adımında;
     Machine panelinin gösterdiği makineden — bu makine ya da orada açtığınız
     rapor — okuyarak:
 
@@ -58,8 +58,8 @@ Onu seçin; yükleyici macOS'un kalanını kendisi indirir.
     |---|---|
     | *This machine can download during the install* | Wi-Fi'nin macOS sürücüsü var. Yapılacak başka bir şey yok. |
     | *Use an Ethernet cable for the install* | Wi-Fi'nizin macOS sürücüsü yok ama Ethernet'inizin var. Recovery çalışır — başlamadan önce kablo takın. Realtek Wi-Fi'lı dizüstülerde en sık görülen durum bu. |
-    | *Recovery cannot finish on this machine* | İki kart da sürülmüyor. Panel bunun yerine **No network** yolunu işaretler — bkz. [İnternet gerektirmeyen bellek](offline.md) — ya da desteklenen bir kart takın. |
-    | *Not known for this machine* | Okunacak rapor yok. Tahmin etmez. |
+    | *Recovery cannot finish on this machine* | Buradaki hiçbir sürücü iki kartı da almıyor, ya da kart bulunamadı. Panel bunun yerine **No network** yolunu işaretler — bkz. [İnternet gerektirmeyen bellek](offline.md) — ya da desteklenen bir kart takın. |
+    | *Not known for this machine* | Okunacak rapor yok, ya da içinde aygıt yok. Tahmin etmez. |
 
 Artık USB'den açabilirsiniz.
 

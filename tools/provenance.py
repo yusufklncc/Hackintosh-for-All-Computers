@@ -111,8 +111,9 @@ def catalogue():
              count=f'{len([x for x in Path("profiles/cpu").rglob("*.toml") if "." not in x.stem])} '
                    f'CPU profiles in {len(list(Path("profiles/cpu").iterdir()))} platforms',
              covers='Sandy Bridge to Raptor Lake on Intel, Bulldozer and Ryzen on AMD',
-             gap='Laptop profiles are Intel only. Nehalem and older, Core Ultra, '
-                 'and Xeon decode to nothing rather than to a guess.'),
+             gap='Laptop profiles are Intel only. Nehalem and older, Core Ultra, Kaby '
+                 'Lake-X and most Xeons decode to nothing rather than to a guess, and '
+                 'Tiger Lake to itself, which no profile covers.'),
         dict(area='A Mac\'s own devices', kind=MEASURED, file='tools/detect.py',
              source="the machine's IORegistry, read while it is running macOS",
              tool='tools/detect.py --report',
@@ -341,10 +342,7 @@ def catalogue():
                     'is made with',
              gap='The version is the newest that board is recorded to reach, '
                  'not the image Apple hands back: the 12.7.6 board served a '
-                 '12.6 BaseSystem. One row has no version of its own, because '
-                 'the board list gives it none - it is named from data/mac.toml '
-                 'instead, which records what Apple served when that table was '
-                 'refreshed, and the pane offers to ask Apple for today.'),
+                 '12.6 BaseSystem.'),
         # REPORTED once somebody has run one; NONE while the table is empty,
         # because an area with no rows in it reports nothing, and claiming a
         # kind of evidence that produced no answers is the sort of thing this
@@ -359,7 +357,7 @@ def catalogue():
              covers='drivers and add-ons Apple and this repository do not ship: '
                     'Arc, NVIDIA Turing and newer, RDNA 4, Xe3, Realtek Wi-Fi, '
                     'AirDrop and Handoff add-ons, CPU tweaks',
-             gap='Every one is experimental by its own account, and none is in '
+             gap='Experimental by their own account unless marked recommended, and none is in '
                  'an EFI unless somebody picks it. A machine\'s macOS range never '
                  'leans on any of them. New projects are found by a weekly scan '
                  'and recorded by a person.'),

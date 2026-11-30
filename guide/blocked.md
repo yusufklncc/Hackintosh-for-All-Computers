@@ -18,7 +18,7 @@ very little about why. Microsoft's own page is plain about the rule:
 > If the app is unsigned, or the signature is invalid, Smart App Control will
 > consider it untrusted and block it for your protection.
 >
-> — [What is Smart App Control?](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)
+> — [Smart App Control Frequently Asked Questions](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
 There is no *run anyway* on that dialog. The switch is the only way past it.
 
@@ -31,7 +31,9 @@ There is no *run anyway* on that dialog. The switch is the only way past it.
     Yes. Microsoft's page answers the question everybody asks before touching
     that switch: *"Recent Windows updates allow Smart App Control to be
     re-enabled without requiring a clean installation."* Turning it back on was
-    tested here on Windows 11 and worked from the same switch.
+    tested here on Windows 11 and worked from the same switch. The page adds a
+    condition: with optional diagnostic data off, it takes resetting the PC or
+    reinstalling Windows.
 
 ### That is not the dialog I got
 
@@ -64,7 +66,7 @@ The app is signed ad-hoc - enough that macOS will run it at all on Apple silicon
 
 The way through is to try once and then allow it, in that order:
 
-1. Double-click `HackintoshEFIBuilder.app`. **It will be refused.** That refusal
+1. Double-click `Hackintosh EFI Builder.app`. **It will be refused.** That refusal
    is what creates the entry in the next step.
 2. Open **System Settings** → **Privacy & Security**, scroll down to
    **Security**, and click **Open Anyway** next to the app's name.
