@@ -162,7 +162,7 @@ public static class Program
             foreach (var (what, at, with) in new[] {
                 ("the copy fails", "Copy-Item -LiteralPath", "throw 'no room'; Copy-Item -LiteralPath"),
                 ("the old one cannot be moved", "try { Rename-Item -LiteralPath \"$target\\$n\" \"$n.old", "$i = 20; try { throw 'held'; Rename-Item -LiteralPath \"$target\\$n\" \"$n.old"),
-                ("the new one cannot be put in place", "                        Rename-Item -LiteralPath \"$target\\$n.update", "if ($n -like '*.exe') { throw 'stopped' }; Rename-Item -LiteralPath \"$target\\$n.update"),
+                ("the new one cannot be put in place", "Rename-Item -LiteralPath \"$target\\$n.update", "if ($n -like '*.exe') { throw 'stopped' }; Rename-Item -LiteralPath \"$target\\$n.update"),
             })
             {
                 var (script, failed, opened, target) = Ready("fails");

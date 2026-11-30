@@ -431,7 +431,7 @@ jobs:
             unzip -q "../out/HackintoshEFIBuilder-${{ matrix.rid }}.zip"
             engine="$root/EFIBuilderEngine/EFIBuilderEngine"
           fi
-          find . -type f | sort > before
+          find . -type f ! -name before | sort > before
           run() {
             if [ "$RUNNER_OS" = "Windows" ]; then "$engine" "$@"
             else env -i HOME="$root/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$engine" "$@"; fi
