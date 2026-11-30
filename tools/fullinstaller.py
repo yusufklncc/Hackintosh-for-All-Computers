@@ -19,11 +19,14 @@ only and will not install on anything this builds an EFI for.
 """
 import argparse
 import contextlib
+import gzip
 import importlib.util
 import os
 import shutil
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -76,17 +79,54 @@ def load(work):
     return module
 
 
+class Pages:
+    """How gibMacOS reads Apple's pages, with an end to the waiting.
+
+    It sets no limit of its own, and one of the sixty pages it reads is left
+    without an answer often enough: the list was then never finished and never
+    failed. A page is asked for again, a few times; and when none of them is
+    answered the rest are not asked for, so that it ends. It swallows every
+    error there, and a page that did not come is a macOS missing from the list
+    with nothing said - so it is written down here."""
+    # an answer begins within two seconds; a silence is worth leaving early and
+    # asking again, and a minute of them is the end of it
+    PATIENCE, TRIES = 10, 6
+
+    def __init__(self, d, read=None):
+        self.read = read or (lambda r: netget.read(r, timeout=self.PATIENCE))
+        self.headers, self.missed = d.ua, None
+
+    def get_bytes(self, url, progress=True, headers=None, expand_gzip=True):
+        if self.missed:
+            return None
+        for n in range(self.TRIES):
+            try:
+                body = self.read(urllib.request.Request(url, headers=dict(headers or self.headers)))
+            except urllib.error.HTTPError:
+                return None             # an answer, and the tool knows what to do with none
+            except OSError as exc:
+                why = exc
+                continue
+            return gzip.decompress(body) if expand_gzip and body[:2] == b'\x1f\x8b' else body
+        self.missed = f'Apple\'s catalog could not be read ({getattr(why, "reason", why)}). Try again.'
+        return None
+
+
 def catalog(work):
     """(gibMacOS instance, complaint). The instance has read Apple's catalog."""
     module = load(prepare(work))
     g = module.gibMacOS(interactive=False)
+    pages = Pages(g.d)
+    g.d.get_bytes = pages.get_bytes
     try:
         with contextlib.redirect_stderr(open(os.devnull, 'w')):
             g.set_prods()
     except module.ProgramError as exc:
-        return None, str(exc).strip()
+        return None, pages.missed or str(exc).strip()
     except OSError as exc:
-        return None, f'Apple\'s catalog could not be read: {exc}'
+        return None, pages.missed or f'Apple\'s catalog could not be read: {exc}'
+    if pages.missed:
+        return None, pages.missed
     return g, None
 
 

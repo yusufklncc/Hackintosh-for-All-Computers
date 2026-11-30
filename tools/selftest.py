@@ -3584,6 +3584,7 @@ def what_comes_from_the_network():
     of the Python on the machine that built it."""
     import http.server
     import threading
+    import time
     import types
     import urllib.error
     import urllib.request
@@ -3696,6 +3697,91 @@ def what_comes_from_the_network():
     finally:
         server.shutdown()
         server.server_close()
+
+    # and one that never answers: gibMacOS waits for ever, and the list with it.
+    # The real tool, the real catalog function, a socket that says nothing
+    import socket as _socket
+    with _socket.socket() as deaf, tempfile.TemporaryDirectory() as tmp:
+        deaf.bind(('127.0.0.1', 0))
+        deaf.listen(64)
+        asked, plist = [], __import__('plistlib')
+        day = __import__('datetime').datetime(2026, 1, 1)
+        feed = plist.dumps({'Products': {f'p{n}': {
+            'PostDate': day, 'Packages': [{'URL': 'x/InstallAssistant.pkg', 'Size': 1}],
+            'ServerMetadataURL': f'smd{n}', 'Distributions': {'English': f'dist{n}'},
+            'ExtendedMetaInfo': {'InstallAssistantPackageIdentifiers': {'SharedSupport': 'com.apple.pkg.InstallAssistant.x'}}}
+            for n in range(5)}})
+        silent = set()
+
+        def answer(url):
+            if url.startswith('smd'):
+                return plist.dumps({'CFBundleShortVersionString': '15.1', 'localization': {'English': {'title': 'macOS Sequoia'}}})
+            return b'<key>BUILD</key><string>24B83</string><key>VERSION</key><string>15.1</string>' \
+                if url.startswith('dist') else feed
+
+        def spoken(request, timeout=None, **_k):
+            url = request.full_url
+            asked.append(url)
+            key = (url, asked.count(url))
+            if url in silent or key in silent:
+                # a connection that is made and then says nothing, as it was
+                with _socket.create_connection(deaf.getsockname(), timeout=min(timeout or 60, 0.2)) as c:
+                    return c.recv(1)
+            return answer(url)
+        real, real_request = netget.read, urllib.request.Request
+        # pages of the made-up catalog have no scheme, so a request is only its name
+        fullinstaller.urllib.request.Request = lambda url, headers=None: types.SimpleNamespace(full_url=url)
+        netget.read = spoken
+
+        def run():
+            asked.clear()
+            began = time.monotonic()
+            got = fullinstaller.catalog(Path(tmp) / 'g')
+            return *got, time.monotonic() - began
+        try:
+            silent.clear()
+            g, why, _ = run()
+            check('a catalog that answers is read', g and not why and len(g.mac_prods) == 5, why)
+            silent.add(('smd2', 1)), silent.add(('dist3', 1)), silent.add(('dist3', 2))
+            g, why, _ = run()
+            check('  a page that is silent once or twice is asked for again',
+                  g and not why and {p['title'] for p in g.mac_prods} == {'macOS Sequoia'}
+                  and {p['build'] for p in g.mac_prods} == {'24B83'} and asked.count('dist3') == 3, (why, asked))
+            silent.clear()
+            silent.add('smd2')
+            g, why, took = run()
+            check('  one that stays silent is said, and not a list with a macOS missing',
+                  g is None and why and 'could not be read' in why and 'Try again' in why, why)
+            check('  and the rest are not waited for', asked[-6:] == ['smd2'] * 6
+                  and asked.count('smd2') == 6 and took < 20, (asked[-5:], took))
+            silent.clear()
+            first = asked[0]
+            silent.add(first)
+            g, why, _ = run()
+            check('  nor is the catalog itself', g is None and 'could not be read' in (why or ''), why)
+        finally:
+            netget.read, urllib.request.Request = real, real_request
+        check('  each is waited for a few seconds', 5 <= fullinstaller.Pages.PATIENCE <= 30, fullinstaller.Pages.PATIENCE)
+        seen = []
+        real = netget.read
+        netget.read = lambda r, timeout=None, **_k: seen.append(timeout) or b''
+        try:
+            fullinstaller.Pages(types.SimpleNamespace(ua={})).get_bytes('http://x/')
+        finally:
+            netget.read = real
+        check('  and that is what the reading is given', seen == [fullinstaller.Pages.PATIENCE], seen)
+
+    # an answer of "no" is one, and is not asked for again
+    def refused(_r):
+        seen.append(1)
+        raise urllib.error.HTTPError('http://x/', 404, 'no', {}, None)
+    seen = []
+    pages = fullinstaller.Pages(types.SimpleNamespace(ua={}), refused)
+    check('  a page that is not there is not a silence',
+          pages.get_bytes('http://x/') is None and len(seen) == 1 and not pages.missed, (seen, pages.missed))
+    squeezed = __import__('gzip').compress(b'a list')
+    pages = fullinstaller.Pages(types.SimpleNamespace(ua={}), lambda r: squeezed)
+    check('  and one that came compressed is opened', pages.get_bytes('http://x/') == b'a list')
 
     # where it is kept
     with tempfile.TemporaryDirectory() as tmp:
