@@ -291,7 +291,15 @@ def third_party_line(device):
     if card is not None:
         tested = ', tested on this card' if card.get('tested') else ', not yet run on this card'
     return (f"{d['name']} drives it ({d['stage']}{tested}) - {d['macos']}. "
-            f"Nothing for it goes in this EFI")
+            f"{into_efi(d)}")
+
+
+def into_efi(d):
+    """Where a community graphics driver goes, as this program treats it. "Nothing
+    for it goes in this EFI" was said of every one, and one of them is offered."""
+    if d.get('install') == 'efi' and d.get('recipe'):
+        return 'It is offered when the EFI is built, and never added unasked'
+    return 'Nothing for it goes in this EFI'
 
 
 def classify(device, generation=None):

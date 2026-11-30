@@ -76,10 +76,22 @@ INTEL_DESKTOP = {
     10: 'comet-lake', 11: 'rocket-lake', 12: 'alder-lake', 13: 'raptor-lake',
     14: 'raptor-lake',
 }
+# Core i7 and i9 for LGA 2011, 2011-3 and 2066, by the whole model number: some
+# have the same digits as a part of the small socket, and the letter decides.
+HEDT = {model: profile for profile, models in (
+    ('sandy-bridge-e-ivy-bridge-e', '3820 3930k 3960x 3970x 4820k 4930k 4960x'),
+    ('haswell-e', '5820k 5930k 5960x'),
+    ('broadwell-e', '6800k 6850k 6900k 6950x'),
+    ('skylake-x-w-cascade-lake-x-w',
+     '7800x 7820x 7900x 7920x 7940x 7960x 7980xe 9800x 9820x 9900x 9920x 9940x '
+     '9960x 9980xe 10900x 10920x 10940x 10980xe'),
+) for model in models.split()}
+KABY_LAKE_X = ('7640x', '7740x')
+
 INTEL_LAPTOP = {
     2: 'sandy-bridge-uefi-bios', 3: 'ivy-bridge', 4: 'haswell', 5: 'broadwell',
     6: 'sky-lake', 7: 'kaby-lake', 8: 'coffee-lake-whiskey-lake',
-    9: 'coffe-lake-plus', 10: 'comet-lake', 11: 'ice-lake',
+    9: 'coffe-lake-plus', 10: 'comet-lake',
 }
 
 
@@ -97,9 +109,23 @@ def cpu_generation(brand, laptop):
         return 'ryzen-threadripper'
     if re.search(r'\bfx-\d{4}\b', b) or re.search(r'\ba\d{1,2}-\d{4}\b', b):
         return 'bulldozer-jaguar'
-    m = re.search(r'\bi[3579][- ](\d{4,5})(g\d)?[a-z]*\b', b)
+    m = re.search(r'\bi[3579][- ](\d{4,5})(g\d)?([a-z]*)\b', b)
     if m:
-        digits, gsuffix = m.group(1), m.group(2)
+        digits, gsuffix, suffix = m.group(1), m.group(2), m.group(3)
+        # Intel numbered its big-socket chips one generation ahead of what they
+        # are: a 5820K is Haswell-E. By the digits they were each called the
+        # generation after their own, on a socket and a chipset of neither
+        big = HEDT.get(digits + suffix)
+        if big and not laptop:
+            return big
+        if digits + suffix in KABY_LAKE_X:
+            return None        # on the big socket, and no profile is written for it
+        # a G and a digit is a mobile part wherever it is fitted, and eleventh
+        # generation mobile is Tiger Lake, which is neither Rocket nor Ice Lake
+        if digits.startswith('11') and (gsuffix or len(digits) == 5 and laptop):
+            return 'tiger-lake'
+        if gsuffix and digits.startswith('10'):
+            return 'ice-lake'
         # A four-digit SKU normally names the generation with its first digit -
         # 2600K is 2nd generation. Ice Lake mobile breaks that: 1065G7 is 10th.
         # The G suffix is what separates the two cases.
@@ -882,11 +908,43 @@ def read_report(path):
     if not isinstance(data, dict) or 'report_version' not in data:
         return None, (f'{p} is not a hardware report; make one with '
                       f'"detect.py --report {p.name}" on the machine you are building for')
+    if not isinstance(data['report_version'], int):
+        return None, f'{p} does not say which version of a report it is'
     if data['report_version'] > REPORT_VERSION:
         return None, (f'{p} was written by a newer version of this tool '
                       f'(report {data["report_version"]}, this one reads {REPORT_VERSION})')
     data.setdefault('pci', '')
-    return data, None
+    return _whole(data), None
+
+
+# what a report holds, for one that was edited by hand or cut short
+LISTS = ('pci_ids', 'usb_ids', 'hda_ids', 'acpi_ids', 'nvme')
+NAMED = ('gpu_devices', 'virtual_gpus', 'peripherals')
+MAPS = ('device_names', 'machine_roles', 'machine_drivers')
+
+
+def _whole(data):
+    """The report with what is not what it should be taken as not there.
+
+    A null in a list ended the program with a traceback, in thirty places."""
+    for key in LISTS:
+        if key in data:
+            got = data[key] if isinstance(data[key], list) else []
+            data[key] = [x for x in got if isinstance(x, str)]
+    for key in NAMED:
+        if key in data:
+            got = data[key] if isinstance(data[key], list) else []
+            data[key] = [dict(x, name=x.get('name') or 'unnamed', kind=x.get('kind') or 'unknown')
+                         if key == 'peripherals' else dict(x, name=x.get('name') or '')
+                         for x in got if isinstance(x, dict)]
+    for key in MAPS:
+        if key in data:
+            got = data[key] if isinstance(data[key], dict) else {}
+            data[key] = {k: v for k, v in got.items() if isinstance(v, str)}
+    for key in ('cpu', 'generation', 'oem', 'oem_raw', 'model', 'system'):
+        if not isinstance(data.get(key), (str, type(None))):
+            data[key] = None
+    return data
 
 
 if __name__ == '__main__':

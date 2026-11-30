@@ -312,6 +312,26 @@ def exception_name(row):
     return slug(_os.path.relpath(row['path'], CONFIG_ROOT)[:-6])
 
 
+def overlay_fits(overlay, axis, row, profiles):
+    """Whether an overlay may be put on this platform and processor.
+
+    Most carry a quirk or two and go on anything. One that holds a kext list
+    holds all of it - lists replace - and the list is that of the config it came
+    out of: MSI's is a Comet Lake desktop's, and on an MSI laptop it took the
+    keyboard out, on a Ryzen board the kext that stops a panic. Such a one goes
+    only where a published config has it."""
+    if not overlay.exists() or row.get('path'):
+        return True
+    if 'Add' not in (read_toml(overlay).get('Kernel') or {}):
+        return True
+    catalogue = profiles / 'catalogue.toml'
+    if not catalogue.exists():
+        return True
+    return any(e.get(axis) == row[axis] and e.get('platform') == row['platform']
+               and e.get('cpu') == row['cpu'] and (e.get('vendor') or None) == (row.get('vendor') or None)
+               for e in read_toml(catalogue)['config'])
+
+
 def layer_chain(row, profiles):
     """Ordered profile files for one config.
 
@@ -327,7 +347,9 @@ def layer_chain(row, profiles):
                      f"{row['cpu']}.{row['cores']}core.toml")
     for axis in OVERLAY_ORDER:
         if row[axis]:
-            chain.append(profiles / 'overlay' / f'{axis}.{row[axis]}.toml')
+            overlay = profiles / 'overlay' / f'{axis}.{row[axis]}.toml'
+            if overlay_fits(overlay, axis, row, profiles):
+                chain.append(overlay)
     tag = overlay_tag(row)
     if tag:
         chain.append(profiles / 'overlay' / 'combo' / f'{tag}.toml')

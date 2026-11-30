@@ -59,8 +59,17 @@ def documented(generation, laptop):
     if not generation or not FRAMEBUFFERS.exists():
         return []
     want = 'mobile' if laptop else 'desktop'
-    return [e for e in ocgen.read_toml(FRAMEBUFFERS).get('framebuffer', [])
-            if generation in e.get('profiles', []) and e['type'] == want]
+    table = ocgen.read_toml(FRAMEBUFFERS)
+    # the document's list is in no order; the ones it says to use come first,
+    # which is what decides where Dortania names none - Ice Lake, whose list
+    # starts with the simulator's
+    said = {r['value'].lower(): r['label'] for r in table.get('recommended', [])
+            if generation in r.get('profiles', []) and r['type'] == want}
+    order = {'recommended': 0, 'default': 1, '': 2}
+    found = [dict(e, said=said.get(e['value'].lower()))
+             for e in table.get('framebuffer', [])
+             if generation in e.get('profiles', []) and e['type'] == want]
+    return sorted(found, key=lambda e: 3 if e['said'] is None else order.get(e['said'], 2))
 
 
 def candidates(generation, laptop):
@@ -81,6 +90,8 @@ def candidates(generation, laptop):
         label = f'{e["connectors"]} connectors, {e["stolen"]}'
         if not e['connectors']:
             label = f'headless, {e["stolen"]}'
+        if e.get('said') is not None:
+            label += f" ({e['said'] or 'recommended'}, WhateverGreen)"
         out.append({'value': e['value'], 'data': e['data'], 'label': label,
                     'connectors': e['connectors']})
     # headless last however it was described: no display output is never where

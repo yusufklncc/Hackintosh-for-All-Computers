@@ -249,6 +249,23 @@ def profile_identity(text):
     return found.group(1) if found else None
 
 
+def chain_identity(chain):
+    """The identity a build takes from its profiles: the last that names one.
+
+    A processor's own file often does not. AMD's is the platform's and Coffee
+    Lake's is inherited, and reading only the processor's, the question whether
+    macOS will install on it was never asked of either."""
+    # and where no profile names one it is the sample's, which is what they are
+    # laid over
+    found = None
+    sample = ocgen.vendored_sample()
+    if sample:
+        found = ocgen.load_plist(sample).get('PlatformInfo', {}).get('Generic', {}).get('SystemProductName')
+    for path in chain:
+        found = profile_identity(Path(path).read_text(encoding='utf-8')) or found
+    return found
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)

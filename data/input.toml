@@ -11,7 +11,14 @@
 [[rule]]
 bus = "i2c"
 label = "I2C trackpad"
-kexts = ["VoodooI2C.kext", "VoodooI2CHID.kext"]
+# VoodooI2C's Info.plist lists the first two among its OSBundleLibraries, and
+# they are inside it: without an entry of their own, before it, it never loads
+kexts = [
+    "VoodooI2C.kext/Contents/PlugIns/VoodooGPIO.kext",
+    "VoodooI2C.kext/Contents/PlugIns/VoodooI2CServices.kext",
+    "VoodooI2C.kext",
+    "VoodooI2CHID.kext",
+]
 quote = "Attaches to I2C controllers to allow plugins to talk to I2C trackpads. Must be paired with one or more plugins"
 note = "VoodooI2CHID covers I2C-HID devices, which is most of them. ELAN, Synaptics and FTE trackpads have their own plugin in the same release."
 

@@ -137,6 +137,37 @@ def parse(text):
     return out
 
 
+RECOMMENDED = re.compile(r'^\*\*\*Recommended framebuffers\s*:\*\*\*', re.M)
+PICK = re.compile(r'^\s*-\s+`0x([0-9A-Fa-f]{8})`\s*(?:\((\w+)\))?', re.M)
+
+
+def parse_recommended(text):
+    """What each section says to use: {'profiles', 'type', 'value', 'label'}.
+
+    The list of framebuffers is in no order of preference: Ice Lake's begins with
+    the id Apple's simulator has, which the same page names as what is assumed
+    when there is none. The section after it says which one to use."""
+    out = []
+    for m in RECOMMENDED.finditer(text):
+        # the list it belongs to is the one before it
+        before = [x for x in LIST.finditer(text) if x.start() < m.start()]
+        profiles = CODENAME_PROFILES.get(before[-1].group('name').strip()) if before else None
+        if not profiles:
+            continue
+        kind = None
+        for line in text[m.end():m.end() + 600].splitlines():
+            head = re.match(r'- (\w[^:]*):', line)
+            if head:
+                kind = {'desktop': 'desktop', 'laptop': 'mobile'}.get(head.group(1).lower())
+            elif line.startswith('#') or (line.strip() and not line.lstrip().startswith('-')):
+                break
+            pick = PICK.match(line)
+            if pick and kind:
+                out.append({'profiles': profiles, 'type': kind,
+                            'value': f'0x{pick.group(1).upper()}', 'label': pick.group(2) or ''})
+    return out
+
+
 def parse_native(text):
     """The device ids each generation supports without a faked device-id.
 
@@ -291,6 +322,7 @@ def main(argv=None):
     fakes = parse_fakes(text)
     ocgen.write_toml(Path(a.out), {'framebuffer': entries, 'native': native,
                                    'fake': fakes,
+                                   'recommended': parse_recommended(text),
                                    'support': support},
                      '# Intel framebuffer platform ids, from WhateverGreen.\n'
                      '#\n'

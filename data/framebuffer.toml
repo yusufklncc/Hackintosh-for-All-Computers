@@ -1577,6 +1577,126 @@ profiles = ["coffe-lake", "coffe-lake-plus", "coffee-lake-whiskey-lake", "comet-
 matches = ["8086:3e91"]
 says = "id 0x3E91 fake the id with 0x3E92 (`device-id` `923E0000`)."
 
+[[recommended]]
+profiles = ["ivy-bridge"]
+type = "desktop"
+value = "0x0166000A"
+label = "default"
+
+[[recommended]]
+profiles = ["ivy-bridge"]
+type = "desktop"
+value = "0x01620005"
+label = ""
+
+[[recommended]]
+profiles = ["ivy-bridge"]
+type = "mobile"
+value = "0x01660003"
+label = "default"
+
+[[recommended]]
+profiles = ["ivy-bridge"]
+type = "mobile"
+value = "0x01660009"
+label = ""
+
+[[recommended]]
+profiles = ["ivy-bridge"]
+type = "mobile"
+value = "0x01660004"
+label = ""
+
+[[recommended]]
+profiles = ["haswell"]
+type = "desktop"
+value = "0x0D220003"
+label = "default"
+
+[[recommended]]
+profiles = ["haswell"]
+type = "mobile"
+value = "0x0A160000"
+label = "default"
+
+[[recommended]]
+profiles = ["haswell"]
+type = "mobile"
+value = "0x0A260005"
+label = "recommended"
+
+[[recommended]]
+profiles = ["haswell"]
+type = "mobile"
+value = "0x0A260006"
+label = "recommended"
+
+[[recommended]]
+profiles = ["broadwell"]
+type = "desktop"
+value = "0x16220007"
+label = "default"
+
+[[recommended]]
+profiles = ["broadwell"]
+type = "mobile"
+value = "0x16260006"
+label = "default"
+
+[[recommended]]
+profiles = ["sky-lake"]
+type = "desktop"
+value = "0x19120000"
+label = "default"
+
+[[recommended]]
+profiles = ["sky-lake"]
+type = "mobile"
+value = "0x19160000"
+label = "default"
+
+[[recommended]]
+profiles = ["kaby-lake"]
+type = "desktop"
+value = "0x59160000"
+label = "default"
+
+[[recommended]]
+profiles = ["kaby-lake"]
+type = "desktop"
+value = "0x59120000"
+label = "recommended"
+
+[[recommended]]
+profiles = ["kaby-lake"]
+type = "mobile"
+value = "0x591B0000"
+label = "default"
+
+[[recommended]]
+profiles = ["coffe-lake", "coffe-lake-plus", "coffee-lake-whiskey-lake", "comet-lake"]
+type = "desktop"
+value = "0x3EA50000"
+label = "default"
+
+[[recommended]]
+profiles = ["coffe-lake", "coffe-lake-plus", "coffee-lake-whiskey-lake", "comet-lake"]
+type = "desktop"
+value = "0x3E9B0007"
+label = "recommended"
+
+[[recommended]]
+profiles = ["coffe-lake", "coffe-lake-plus", "coffee-lake-whiskey-lake", "comet-lake"]
+type = "mobile"
+value = "0x3EA50009"
+label = "default"
+
+[[recommended]]
+profiles = ["ice-lake"]
+type = "mobile"
+value = "0x8A520000"
+label = "default"
+
 [[support]]
 codename = "Capri"
 profiles = ["ivy-bridge"]

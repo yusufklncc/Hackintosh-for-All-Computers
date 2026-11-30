@@ -200,7 +200,7 @@ def load(work):
     return module
 
 
-def run(work, tables=None, unattended=False, outcomes=None, ask=None):
+def run(work, tables=None, unattended=False, outcomes=None, ask=None, laptop=True):
     """Drive the tool. Returns the Results folder it wrote into, or None.
 
     unattended runs the self-deciding patches and returns, instead of handing
@@ -253,7 +253,7 @@ def run(work, tables=None, unattended=False, outcomes=None, ask=None):
         if unattended:
             if not ssdt.dsdt:
                 return None, 'no ACPI tables were loaded, so there is nothing to read'
-            outcomes.extend(automatic(ssdt, work / 'Results'))
+            outcomes.extend(automatic(ssdt, work / 'Results', laptop))
             raise SystemExit(0)
         if ask:
             ssdt.u.grab = ask
@@ -448,8 +448,12 @@ def _auto_grab(prompt=''):
     raise _Unattended(str(prompt).strip() or 'a question with no prompt')
 
 
-def automatic(ssdt, results=None):
-    """Run the self-deciding patches. Returns [(name, outcome, detail)]."""
+def automatic(ssdt, results=None, laptop=True):
+    """Run the self-deciding patches. Returns [(name, outcome, detail)].
+
+    The fake EC is two patches of the tool's: for a desktop, which turns the real
+    one off, and for a laptop, which leaves it - it is the battery and the keys,
+    and macOS with none has neither. Not told which, it is the one that leaves it."""
     import contextlib
     import io
     results = Path(results) if results else None
@@ -470,7 +474,7 @@ def automatic(ssdt, results=None):
             printed = io.StringIO()
             try:
                 with contextlib.redirect_stdout(printed):
-                    run()
+                    run(True) if method == 'fake_ec' and laptop else run()
                 done.append((name, *_outcome(printed.getvalue(), before, files())))
             except _Unattended as exc:
                 # not a failure: the patch found something that needs an answer.

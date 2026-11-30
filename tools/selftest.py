@@ -50,6 +50,12 @@ def check(name, condition, detail=''):
         FAILED.append(name)
 
 
+# VoodooI2C's two libraries are inside it and load before it, or it never does
+I2C_KEXTS = ['VoodooI2C.kext/Contents/PlugIns/VoodooGPIO.kext',
+             'VoodooI2C.kext/Contents/PlugIns/VoodooI2CServices.kext',
+             'VoodooI2C.kext', 'VoodooI2CHID.kext']
+
+
 def graphics():
     real, virt = detect.split_graphics([
         r'PCI\VEN_8086&DEV_E20B&SUBSYS_1&REV_08\6&a&0|Intel(R) Arc(TM) B580 Graphics',
@@ -186,7 +192,7 @@ def trackpad():
     import inputdev
     lines, kexts = inputdev.entries(['8086:9d60'], False)
     check('an I2C controller brings VoodooI2C and its HID plugin',
-          [k['BundlePath'] for k in kexts] == ['VoodooI2C.kext', 'VoodooI2CHID.kext'], kexts)
+          [k['BundlePath'] for k in kexts] == I2C_KEXTS, kexts)
     check('the keyboard warning is repeated, since PS2 is separate',
           any('Most laptop keyboards are PS2' in l for l in lines))
     check('a machine with no I2C controller gets nothing',
@@ -559,7 +565,7 @@ def detection_gaps():
           not inputdev.controllers(['8086:15b8'], ['PNP0C0C']))
     kexts = inputdev.entries([], False, ['INT33C2'])[1]
     check('and it brings the kexts',
-          [k['BundlePath'] for k in kexts] == ['VoodooI2C.kext', 'VoodooI2CHID.kext'], kexts)
+          [k['BundlePath'] for k in kexts] == I2C_KEXTS, kexts)
 
     # the machines most likely to have an SMBus trackpad heard nothing about it
     ps2_only = inputdev.notes([], [])
@@ -877,7 +883,7 @@ def unattended_ssdts():
         with contextlib.redirect_stdout(io.StringIO()):
             results, complaint = acpi.run(Path(tmp) / 'acpi',
                                           tables='tools/fixtures/acpi',
-                                          unattended=True)
+                                          unattended=True, laptop=False)
         check('it runs against a DSDT and writes a Results folder',
               results is not None, complaint)
         if not results:
@@ -903,7 +909,7 @@ def unattended_ssdts():
         ssdt.u.grab = acpi._auto_grab
         with contextlib.redirect_stdout(io.StringIO()):
             ssdt.dsdt = ssdt.load_dsdt(str(Path('tools/fixtures/acpi').resolve()))
-            outcomes = {n: o for n, o, _ in acpi.automatic(ssdt)}
+            outcomes = {n: o for n, o, _ in acpi.automatic(ssdt, laptop=False)}
         check('a patch that asks is reported, not answered',
               outcomes.get('SSDT-HPET') == acpi.ASKED, outcomes)
         check('and the ones that do not ask still ran',
@@ -3754,6 +3760,312 @@ def what_comes_from_the_network():
 
 
 
+# the builder, asked nothing: each question is given the answer named for it, or
+# what was detected, or the first
+DRIVE = """
+import sys, json; sys.path.insert(0, 'tools')
+import setup
+want, asked = json.loads(sys.argv[1]), []
+def ask(step, total, question, options, detected=None, allow_skip=False, skip_label='', expert=False):
+    asked.append([question, expert, detected if isinstance(detected, (str, int)) else None])
+    for part, value in want.items():
+        if part in question:
+            if value is None: return None
+            return next(v for v, l in options if v == value or str(value) in str(l))
+    if detected is not None and any(v == detected for v, _ in options): return detected
+    if 'Fake' in question or 'Claim' in question or 'brand' in question: return None
+    if 'Map the' in question or 'SMBus' in question: return 'no'
+    return options[0][0]
+setup.ask = ask
+sys.argv = ['setup.py'] + sys.argv[2:]
+try: rc = setup.main()
+except SystemExit as e: rc = e.code
+print('\\nASKED ' + json.dumps(asked)); print('RC', rc)
+"""
+
+
+def drive(report, out, answers=None, extra=()):
+    """(rc, what it printed, the questions) of one whole guided build."""
+    r = subprocess.run([sys.executable, '-c', DRIVE, json.dumps(answers or {}), '--machine', str(report),
+                        '--out', str(out), *extra], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), timeout=240)
+    tail = [x for x in r.stdout.splitlines() if x.startswith(('ASKED ', 'RC '))]
+    asked = json.loads(tail[0][6:]) if tail else []
+    return (tail[1][3:] if len(tail) > 1 else 'crashed'), r.stdout + r.stderr, asked
+
+
+def what_goes_into_an_efi():
+    """Whole EFIs, built and read back, for machines that came out wrong.
+
+    Every one of these came out of v1.0.8 with ocvalidate clean: the config was
+    well formed, and it was another machine's."""
+    import plistlib as pl
+    import build
+    import igpu
+    import kextorder
+    import ocgen
+    import recovery
+    import smbios
+    import summary
+
+    for brand, laptop, want in (
+            ('i7-3820', False, 'sandy-bridge-e-ivy-bridge-e'), ('i7-3960X', False, 'sandy-bridge-e-ivy-bridge-e'),
+            ('i7-4930K', False, 'sandy-bridge-e-ivy-bridge-e'), ('i7-5820K', False, 'haswell-e'),
+            ('i7-5960X', False, 'haswell-e'), ('i7-6950X', False, 'broadwell-e'),
+            ('i9-7900X', False, 'skylake-x-w-cascade-lake-x-w'), ('i7-7740X', False, None),
+            ('i9-9980XE', False, 'skylake-x-w-cascade-lake-x-w'), ('i9-10980XE', False, 'skylake-x-w-cascade-lake-x-w'),
+            # and the ones beside them that are not
+            ('i7-3770K', False, 'ivy-bridge'), ('i7-4770K', False, 'haswell'), ('i7-6700K', False, 'sky-lake'),
+            ('i9-9900K', False, 'coffe-lake'), ('i9-10900K', False, 'comet-lake'), ('i7-7700K', False, 'kaby-lake'),
+            ('i7-3820QM', True, 'ivy-bridge'), ('i9-9980HK', True, 'coffe-lake-plus'),
+            # Tiger Lake is neither of its neighbours
+            ('i7-1165G7', True, 'tiger-lake'), ('i7-11800H', True, 'tiger-lake'), ('i5-1135G7', False, 'tiger-lake'),
+            ('i7-11700K', False, 'rocket-lake'), ('i7-1065G7', True, 'ice-lake'), ('i7-1065G7', False, 'ice-lake'),
+            ('i7-10510U', True, 'comet-lake'), ('i5-7200U', True, 'kaby-lake')):
+        got = detect.cpu_generation(f'Intel(R) Core(TM) {brand} CPU @ 3.00GHz', laptop)
+        check(f'{brand} in a {"laptop" if laptop else "desktop"} is {want}', got == want, got)
+    for p in sorted(set(detect.HEDT.values())):
+        check(f'  and {p} is a profile there is', (Path('profiles/cpu/desktop-intel') / f'{p}.toml').exists())
+    tiger = {'cpu': 'Intel(R) Core(TM) i7-1165G7 @ 2.80GHz', 'generation': 'tiger-lake', 'laptop': True,
+             'gpu_devices': [{'name': 'Intel(R) Iris(R) Xe Graphics', 'id': '8086:9a49'}], 'pci_ids': ['8086:9a49']}
+    rows = summary.rows(tiger)
+    check('a Tiger Lake laptop is not a supported processor, nor its graphics supported',
+          rows[0]['verdict'] == summary.UNSUPPORTED and rows[1]['verdict'] not in (summary.SUPPORTED,), rows[:2])
+
+    base = json.loads(Path('tools/fixtures/thinkpad-e570.json').read_text(encoding='utf-8'))
+
+    def machine(tmp, name, **more):
+        p = Path(tmp) / f'{name}.json'
+        p.write_text(json.dumps(dict(base, **more)), encoding='utf-8')
+        return p
+
+    def made(efi):
+        return pl.loads((Path(efi) / 'OC/config.plist').read_bytes())
+
+    def bundles(config):
+        return [e['BundlePath'] for e in config['Kernel']['Add'] if e.get('Enabled')]
+    desk = dict(laptop=False, gpu_devices=[], pci_ids=['8086:15b8'], usb_ids=[], acpi_ids=[], hda_ids=[],
+                peripherals=[], device_names={}, nvme=[], oem=None, oem_raw=None, ps2=False)
+    with tempfile.TemporaryDirectory() as tmp:
+        cases = {
+            'the laptop': ({}, {}),
+            'an I2C laptop': (dict(pci_ids=['8086:9de8', '8086:15b8'], cpu='Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz',
+                                   generation='coffee-lake-whiskey-lake'), {}),
+            'an MSI laptop': (dict(oem='msi', oem_raw='Micro-Star International Co., Ltd.'), {}),
+            'an MSI Ryzen board': (dict(desk, cpu='AMD Ryzen 7 5800X 8-Core Processor', generation='ryzen-threadripper',
+                                        cores=8, oem='msi', oem_raw='Micro-Star International Co., Ltd.'), {}),
+            'an MSI Comet Lake board': (dict(desk, cpu='Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz', generation='comet-lake',
+                                             cores=8, oem='msi', oem_raw='Micro-Star International Co., Ltd.'), {}),
+            'a Haswell-E board': (dict(desk, cpu='Intel(R) Core(TM) i7-5820K CPU @ 3.30GHz', generation='haswell-e', cores=6), {}),
+        }
+        out = {}
+        for name, (more, answers) in cases.items():
+            rep_ = machine(tmp, name.replace(' ', '-'), **more)
+            efi = Path(tmp) / name.replace(' ', '-') / 'EFI'
+            rc, said, asked = drive(rep_, efi, dict({'Which macOS': 'Ventura'}, **answers))
+            check(f'{name}: an EFI is built', rc == '0' and 'Traceback' not in said, said[-400:])
+            if not (efi / 'OC/config.plist').exists():
+                continue
+            c = out[name] = made(efi)
+            unmet = list(kextorder.check(c['Kernel']['Add']))
+            check('  and everything in it has what it needs, before it', not unmet, unmet)
+            absent = [b for b in bundles(c) if not (efi / 'OC/Kexts' / b / 'Contents/Info.plist').exists()]
+            check('  and is on the disk', not absent, absent)
+            wrong = [e['BundlePath'] for e in c['Kernel']['Add'] if e.get('Enabled') and e['ExecutablePath']
+                     and not (efi / 'OC/Kexts' / e['BundlePath'] / e['ExecutablePath']).exists()]
+            check('  with the binary the config names', not wrong, wrong)
+        if len(out) == len(cases):
+            i2c = bundles(out['an I2C laptop'])
+            check('the I2C laptop has VoodooI2C and what it stands on', [k for k in i2c if k in I2C_KEXTS] == I2C_KEXTS, i2c)
+            keys = {'VoodooPS2Controller.kext', 'ECEnabler.kext', 'SMCBatteryManager.kext'}
+            check('the MSI laptop has its keyboard, its battery and its EC', keys <= set(bundles(out['an MSI laptop'])),
+                  keys - set(bundles(out['an MSI laptop'])))
+            ryzen = bundles(out['an MSI Ryzen board'])
+            check('the MSI Ryzen board has the kext that stops its panic', 'AppleMCEReporterDisabler.kext' in ryzen, ryzen)
+            check('  and not Intel\'s sensors', 'SMCProcessor.kext' not in ryzen, ryzen)
+            msi = bundles(out['an MSI Comet Lake board'])
+            check('  and where the list is from, it is still the list', 'XHCI-unsupported.kext' in msi, msi)
+
+        # which Mac it claims, asked of every platform
+        for name, more, want in (
+                ('a Ryzen board', dict(desk, cpu='AMD Ryzen 7 5800X 8-Core Processor', generation='ryzen-threadripper', cores=8), 'iMacPro1,1'),
+                ('a Coffee Lake board', dict(desk, cpu='Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz', generation='coffe-lake', cores=6), 'iMac19,1')):
+            rc, said, asked = drive(machine(tmp, 'mac', **more), Path(tmp) / 'mac' / 'EFI', {'Which macOS': 'Tahoe'})
+            check(f'{name} is told that {want} is not served Tahoe, and asked', 'is past that' in said and want in said
+                  and any('Claim a Mac' in q for q, _, _ in asked), said[-300:])
+        for row, want in (
+                (dict(path='', platform='desktop', vendor='amd', cpu='ryzen-threadripper', chipset=None, oem=None, variant=None, cores=8), 'iMacPro1,1'),
+                (dict(path='', platform='desktop', vendor='intel', cpu='coffe-lake', chipset=None, oem=None, variant=None, cores=None), 'iMac19,1')):
+            got = smbios.chain_identity(ocgen.layer_chain(row, Path('profiles')))
+            check(f'  the identity of {row["cpu"]} is the one its build has', got == want, got)
+        for e in ocgen.read_toml(Path('profiles/catalogue.toml'))['config']:
+            row = {k: e.get(k) for k in ('platform', 'vendor', 'cpu', 'chipset', 'oem', 'variant', 'cores')}
+            if not smbios.chain_identity(ocgen.layer_chain(dict(row, path=''), Path('profiles'))):
+                check(f'every published config\'s identity can be read: {e["name"]}', False)
+        rc, said, _ = drive(machine(tmp, 'old', **dict(desk, cpu='AMD Ryzen 7 5800X 8-Core Processor', generation='ryzen-threadripper', cores=8)),
+                            Path(tmp) / 'old' / 'EFI', {'Which macOS': 'Yosemite'})
+        check('a macOS older than the machine runs is said to be, before it is built', 'is older than this machine runs' in said, said[-200:])
+        rc, said, _ = drive(machine(tmp, 'fits'), Path(tmp) / 'fits' / 'EFI', {'Which macOS': 'Ventura'})
+        check('  and one it runs is not', 'is older than this machine runs' not in said)
+
+        # graphics
+        first = igpu.candidates('ice-lake', True)[0]['value']
+        check('an Ice Lake laptop starts with the framebuffer WhateverGreen gives, not the simulator\'s',
+              first == '0x8A520000', first)
+        for gen, laptop, want in (('kaby-lake', True, '0x591B0000'), ('ivy-bridge', True, '0x01660004'),
+                                  ('coffe-lake', False, '0x3E9B0007')):
+            got = igpu.candidates(gen, laptop)[0]['value']
+            check(f'  and {gen} with what Dortania gives, as it did', got.lower() == want.lower(), got)
+        rc, said, asked = drive('tools/fixtures/whiskey-lake.json', Path(tmp) / 'wl' / 'EFI',
+                                {'Which macOS': 'Ventura', 'Fake the device-id': 'a53e0000'})
+        q = next((x for x in asked if 'Fake the device-id' in x[0]), None)
+        check('whether to fake the device-id is asked, and not answered for the person',
+              q and q[1] is False, asked)
+        props = made(Path(tmp) / 'wl' / 'EFI')['DeviceProperties']['Add'].get(igpu.IGPU_PATH, {})
+        check('  and a yes is in the EFI', bytes(props.get('device-id', b'')).hex() == 'a53e0000', props)
+
+        # a port map
+        umap = Path(tmp) / 'UTBMap.kext' / 'Contents'
+        umap.mkdir(parents=True)
+        (umap / 'Info.plist').write_bytes(pl.dumps({'CFBundleIdentifier': 'com.dhinakg.USBToolBox.map'}))
+        native = Path(tmp) / 'USBMap.kext' / 'Contents'
+        native.mkdir(parents=True)
+        (native / 'Info.plist').write_bytes(pl.dumps({'CFBundleIdentifier': 'com.corpnewt.USBMap'}))
+        amd = machine(tmp, 'amd', **dict(desk, cpu='AMD Ryzen 7 5800X 8-Core Processor', generation='ryzen-threadripper', cores=8))
+        for what, rep_, kext, has, lacks in (
+                ('a UTBMap on an AMD board', amd, umap, ['USBToolBox.kext', 'UTBMap.kext'], ['UTBDefault.kext']),
+                ('a UTBMap on a laptop', machine(tmp, 'lap'), umap, ['USBToolBox.kext', 'UTBMap.kext'], ['UTBDefault.kext']),
+                ('a native map on a laptop', machine(tmp, 'lap2'), native, ['USBMap.kext'], ['UTBDefault.kext', 'USBToolBox.kext'])):
+            efi = Path(tmp) / what.replace(' ', '-') / 'EFI'
+            rc, said, _ = drive(rep_, efi, {'Which macOS': 'Ventura'}, ['--usb-map', str(kext.parent)])
+            got = bundles(made(efi)) if (efi / 'OC/config.plist').exists() else []
+            check(f'{what} comes with what it needs, and not with what it replaces',
+                  all(k in got for k in has) and not any(k in got for k in lacks) and len(got) == len(set(got)), (rc, got, said[-200:]))
+            check('  after it, and on the disk', got.index(has[-1]) >= got.index(has[0])
+                  and all((efi / 'OC/Kexts' / k).exists() for k in has), got)
+
+        # tools that are there and cannot start, and ones that say nothing
+        was = ocgen.vendored_tool
+        import contextlib
+        import io
+        dead = Path(tmp) / 'dead'
+        dead.write_text('')
+        dead.chmod(0o644)
+        silent = Path(tmp) / 'silent'
+        silent.write_text('#!/bin/sh\n')
+        silent.chmod(0o755)
+        for what, tool in (('cannot be started', dead), ('says nothing', silent), ('is not here', None)):
+            if os.name == 'nt' and tool is not None:
+                continue
+            efi = Path(tmp) / f'tool-{what[:4].strip()}' / 'EFI'
+            said = io.StringIO()
+            ocgen.vendored_tool = lambda *_a, **_k: tool
+            try:
+                with contextlib.redirect_stdout(said):
+                    rc = build.main(['--platform', 'laptop', '--cpu', 'kaby-lake', '--out', str(efi)])
+            finally:
+                ocgen.vendored_tool = was
+            generic = made(efi)['PlatformInfo']['Generic'] if (efi / 'OC/config.plist').exists() else {}
+            check(f'a tool that {what} ends in an EFI with every key OpenCore needs',
+                  rc == 0 and generic.get('MLB') and generic.get('SystemSerialNumber'), (rc, said.getvalue()[-200:]))
+            check('  and it is not called clean', 'ocvalidate   clean' not in said.getvalue(), said.getvalue()[-200:])
+
+        # a report that is not whole
+        bad = 0
+        for key in list(base):
+            for value in (None, 3, 'text', [None], [{}], {'a': None}):
+                try:
+                    hw, why = detect.read_report(machine(tmp, 'bad', **{key: value}))
+                    if hw:
+                        summary.document(hw)
+                except Exception as exc:                # noqa: BLE001
+                    bad += 1
+                    check(f'a report with {key} = {value!r} is read or refused', False, f'{type(exc).__name__}: {exc}')
+        check('a report with any part of it missing or wrong is read or refused, and nothing crashes', not bad, bad)
+
+    # two network cards, and one is only a community driver's
+    two = dict(base, pci_ids=['10ec:8168', '8086:125c'], usb_ids=[], device_names={})
+    got = [(r['verdict'], r['ids']) for r in summary.network_rows(two) if r['part'] == 'Ethernet']
+    check('a second network card a community driver takes has a row beside the first',
+          got == [(summary.SUPPORTED, ['10ec:8168']), (summary.THIRD_PARTY, ['8086:125c'])], got)
+    only = {'cpu': '12th Gen Intel(R) Core(TM) i7-12700', 'generation': 'alder-lake', 'laptop': False, 'cores': 12,
+            'gpu_devices': [{'name': 'Intel(R) UHD Graphics 770', 'id': '8086:4680'}], 'pci_ids': ['8086:4680']}
+    advice = summary.graphics_advice(only)
+    check('graphics that only a community driver runs are said to have none of Apple\'s',
+          advice and 'no driver of its own' in advice['text'] and 'WhateverXe' in advice['text'], advice)
+    text = summary.render(only)
+    text = text if isinstance(text, str) else '\n'.join(text)
+    check('  and nothing says that nothing here is unsupported', 'Nothing here is known to be unsupported' not in text)
+    rx = gpu.third_party_line({'name': 'RX 9070', 'id': '1002:7550'})
+    check('the one graphics driver the builder offers is not said to go in no EFI', rx and 'offered when the EFI is built' in rx, rx)
+    arc = gpu.third_party_line({'name': 'Arc B580', 'id': '8086:e20b'})
+    check('  and one it does not offer is', arc and 'Nothing for it goes in this EFI' in arc, arc)
+
+    # no card that anything drives
+    for what, ids, names in (('a MediaTek', ['14c3:7925'], {}), ('a Qualcomm', ['168c:003e'], {}), ('a Realtek', ['10ec:b822'], {})):
+        hw = dict(base, pci_ids=[i for i in base['pci_ids'] if i not in ('14e4:43a3', '10ec:8168')] + ids, usb_ids=[])
+        verdict, said = recovery.carries(hw)
+        check(f'a machine whose only network card is {what} nothing drives is sent the way that needs none',
+              verdict == 'no', (verdict, said))
+    hw = dict(base, pci_ids=[], usb_ids=[])
+    check('  and one whose devices were not read is not', recovery.carries(hw)[0] == 'unknown', recovery.carries(hw))
+    check('  and a driven one still downloads', recovery.carries(base)[0] in ('ready', 'cable'), recovery.carries(base))
+
+    # the embedded controller of a laptop is its battery and its keys
+    import acpi
+    iasl = acpi.available() and next(iter(Path('vendor/tools/iasl').glob(
+        f'{"macos" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else "windows"}/iasl*')), None)
+    if not iasl:
+        print('  --    no ACPI compiler for this system, so the embedded controller is tried on the others')
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / 't' / 'DSDT.dsl'
+        src.parent.mkdir()
+        src.write_text("""DefinitionBlock ("", "DSDT", 2, "TEST", "LAPTOP", 1)
+{
+  Scope (\\_SB) { Device (PCI0) { Name (_HID, EisaId ("PNP0A08")) Name (_ADR, Zero)
+    Device (LPCB) { Name (_ADR, 0x001F0000)
+      Device (EC) { Name (_HID, EisaId ("PNP0C09")) Name (_GPE, 0x17)
+        Name (_CRS, ResourceTemplate () { IO (Decode16, 0x62, 0x62, 0, 1) IO (Decode16, 0x66, 0x66, 0, 1) })
+        Device (BAT0) { Name (_HID, EisaId ("PNP0C0A")) } } } }
+    Processor (PR00, 1, 0x1810, 6) {} }
+}
+""", encoding='ascii')
+        local = Path(tmp) / iasl.name
+        shutil.copy2(iasl, local)
+        local.chmod(0o755)
+        r = subprocess.run([str(local), str(src)], capture_output=True, text=True, cwd=src.parent)
+        aml = src.with_suffix('.aml')
+        check('the laptop\'s tables compile', aml.exists(), r.stdout[-300:] + r.stderr[-200:])
+        if not aml.exists():
+            return
+        src.unlink()
+        import contextlib
+        import io
+
+        def ec(laptop):
+            with contextlib.redirect_stdout(io.StringIO()):
+                kw = {} if laptop is None else {'laptop': laptop}
+                got, why = acpi.run(Path(tmp) / f'w{laptop}', tables=str(aml.parent), unattended=True, **kw)
+            dsl = Path(got) / 'SSDT-EC.dsl' if got else None
+            text = dsl.read_text() if dsl and dsl.exists() else ''
+            patches = acpi.collect(got)[2] if got else []
+            return 'Return (0)' in text, any(bytes(p['Find']) == b'EC__' and p.get('Enabled') for p in patches)
+        check('a laptop\'s real embedded controller is neither turned off nor renamed', ec(True) == (False, False), ec(True))
+        check('  nor when nobody said which it is', ec(None) == (False, False), ec(None))
+        check('  and a desktop\'s is, as macOS needs', ec(False) == (True, True), ec(False))
+        for plat, extra, want in (('a laptop', {}, False), ('a desktop', dict(desk, cpu='Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz',
+                                                                       generation='coffe-lake', cores=6), True)):
+            rep_ = machine(tmp, 'ec', **extra)
+            efi = Path(tmp) / plat.replace(' ', '-') / 'EFI'
+            rc, said, _ = drive(rep_, efi, {'Which macOS': 'Ventura', 'Work out the SSDTs': 'yes', 'Open': 'no', 'menus': 'no'},
+                                ['--acpi-tables', str(aml.parent)])
+            c = made(efi) if (efi / 'OC/config.plist').exists() else {'ACPI': {'Patch': [], 'Add': []}}
+            renamed = any(bytes(p['Find']) == b'EC__' and p.get('Enabled') for p in c['ACPI']['Patch'])
+            check(f'  and the whole build knows {plat} from the other', rc == '0' and renamed is want, (rc, renamed, said[-300:]))
+
+
+
 def haswell_cursor_patch():
     """Dortania's Haswell laptop page adds a 9 MB cursor "because of some glitches".
 
@@ -6229,6 +6541,7 @@ if __name__ == '__main__':
                     what_it_may_destroy,
                     what_a_person_changed,
                     what_comes_from_the_network,
+                    what_goes_into_an_efi,
                     haswell_cursor_patch,
                     a_stick_that_needs_no_network,
                     unplugged_with_its_questions_answered,

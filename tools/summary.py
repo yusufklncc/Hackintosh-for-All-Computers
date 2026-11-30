@@ -316,6 +316,14 @@ def network_rows(hw):
                                f'{d["kext"]}  [{device_id}]'
                                + (f'  {note}' if note else ''),
                                kexts=[d['kext']], ids=[device_id], note=note))
+            # and a second card of the kind, which nothing here takes and a
+            # community driver does: it had no row at all beside one that has
+            taken = {i for i, _ in hits}
+            for p, card, ident in _community(role, hw):
+                if ident not in taken:
+                    out.append(row(label, names.get(ident) or p.get('covers') or ident,
+                                   THIRD_PARTY, community.line(p, card), ids=[ident],
+                                   note=community.noted(p)))
         elif [i for i, r in (hw.get('machine_roles') or {}).items() if r == role]:
             # Nothing here claims it, but the machine said what it is. That is
             # a Mac: no kext claims an Apple chip, and the registry naming the
@@ -693,6 +701,17 @@ def graphics_advice(hw):
     unclear = [d for d in discrete if d['verdict'] not in ('works', 'works-spoofed',
                                                            'unsupported')]
     if not bad:
+        none = [d for d in integrated if d['verdict'] == 'unsupported']
+        if not discrete and none and len(none) == len(integrated):
+            # the only graphics there is. The row says whose driver runs it, and
+            # Apple's own answer was nowhere on the page
+            got = gpu.third_party(none[0]['device'])
+            return {'tone': UNKNOWN if got else UNSUPPORTED,
+                    'text': f'macOS has no driver of its own for {none[0]["name"]}, and there is '
+                            'no other graphics in this machine.'
+                            + (f' {got[0]["name"]}, a community driver, runs it ({got[0]["stage"]}). '
+                               + gpu.into_efi(got[0]) + '.' if got else
+                               ' It would boot to a picture with no acceleration, if to one.')}
         if unclear:
             return {'tone': UNKNOWN,
                     'text': f'{unclear[0]["name"]} is in neither the card table nor '
@@ -711,8 +730,9 @@ def graphics_advice(hw):
         if got:
             community_for[d['name']] = got
     aside = ''.join(f' {got[0]["name"]}, a community driver, runs {name} '
-                    f'({got[0]["stage"]}{_tested(got)}; it installs on macOS, '
-                    'nothing for it goes in this EFI).'
+                    f'({got[0]["stage"]}{_tested(got)}; '
+                    + ('it is offered when the EFI is built).' if got[0].get('recipe')
+                       else 'it installs on macOS, nothing for it goes in this EFI).')
                     for name, got in community_for.items())
     covered = len(community_for) == len(bad)
     tone = UNKNOWN if covered else UNSUPPORTED
@@ -988,6 +1008,9 @@ def render(hw, source='this machine', table_too=True):
                      f'answer. For one soldered on,\n  it is something to live '
                      f'without. Either way this does not stop the build, and the\n'
                      f'  sections below say more.{RESET}')
+    elif any(r['verdict'] == THIRD_PARTY and r['part'] == 'Graphics' for r in table):
+        lines.append(f'  {YELLOW}macOS has no driver of its own for the graphics here; somebody '
+                     f'else\'s is named beside it.{RESET}')
     else:
         lines.append(f'  {GREEN}Nothing here is known to be unsupported.{RESET}')
     if unknown:

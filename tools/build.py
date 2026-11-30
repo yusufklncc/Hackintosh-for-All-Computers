@@ -59,12 +59,20 @@ def apply_identity(config, mode, warn):
         gen['MLB'] = gen.get('MLB', '')
         warn('identity left as a placeholder; set it before signing in to iCloud')
         return
+    # the keys first: OpenCore refuses a config without them, and "left as a
+    # placeholder" was said of keys that were not there
+    gen.setdefault('SystemSerialNumber', 'W00000000001')
+    gen.setdefault('MLB', 'M0000000000000001')
     tool = ocgen.vendored_tool('macserial')
     if not tool:
         warn('macserial not available for this platform; identity left as a placeholder')
         return
-    out = subprocess.run([str(tool), '-m', model, '-n', '1'],
-                         capture_output=True, text=True)
+    try:
+        out = subprocess.run([str(tool), '-m', model, '-n', '1'],
+                             capture_output=True, text=True)
+    except OSError as exc:
+        warn(f'macserial could not be started ({exc}); identity left as a placeholder')
+        return
     line = out.stdout.strip().splitlines()
     if out.returncode != 0 or not line or '|' not in line[0]:
         warn(f'macserial produced nothing for {model!r}; identity left as a placeholder')
@@ -212,6 +220,10 @@ def main(argv=None):
     for axis in ('chipset', 'oem', 'variant'):
         if row[axis] and not (PROFILES / 'overlay' / f'{axis}.{row[axis]}.toml').exists():
             warn(f'no {axis} profile named {row[axis]!r}; it was ignored')
+        elif row[axis] and not ocgen.overlay_fits(
+                PROFILES / 'overlay' / f'{axis}.{row[axis]}.toml', axis, row, PROFILES):
+            warn(f'the {row[axis]} {axis} profile holds the whole kext list of another '
+                 f'machine, so it was left out')
 
     added = []
     if a.add_kexts:
@@ -278,6 +290,11 @@ def main(argv=None):
                     warn(f'{entry["Path"]} replaced by the one built for this '
                          f'machine')
                 elif acpi_tool.same_purpose(old_entry['Path'], entry['Path']):
+                    if old_entry.get('Enabled') and 'USBX' in old_entry['Path'].upper() \
+                            and not any('USBX' in x['Path'].upper() for x in add):
+                        warn(f'{old_entry["Path"]} also carried the USB power properties, '
+                             f'which {entry["Path"]} does not: SSDT-USBX in SSDTTime\'s menu '
+                             f'writes those')
                     if old_entry.get('Enabled'):
                         warn(f'{old_entry["Path"]} disabled: {entry["Path"]} is '
                              f'built for this machine and does the same job')
@@ -350,7 +367,7 @@ def main(argv=None):
     if complaint:
         print(f'  {complaint}')
         return 2
-    copied = 0
+    copied, noted = 0, False
 
     def fill(fresh):
         nonlocal copied
@@ -376,10 +393,19 @@ def main(argv=None):
         if not tool:
             warn('ocvalidate not available for this platform; config was not validated')
         else:
-            r = subprocess.run([str(tool), str(cfg)], capture_output=True, text=True)
-            status = 'clean' if 'No issues found' in r.stdout else 'ISSUES'
+            try:
+                said = subprocess.run([str(tool), str(cfg)], capture_output=True, text=True).stdout
+            except OSError as exc:
+                said = ''
+                warn(f'ocvalidate could not be started ({exc})')
+            if not said.strip():
+                # it checked nothing, which is neither of the two answers
+                status = 'did not run'
+                warn('ocvalidate said nothing; the config was not validated')
+            else:
+                status = 'clean' if 'No issues found' in said else 'ISSUES'
             if status == 'ISSUES':
-                print(r.stdout)
+                print(said)
 
     print(f'  OpenCore     {version}' + (f'   tested {lo}-{tested[-1] if tested else "?"}' if lo else ''))
     print(f'  profiles     ' + ' -> '.join(p.stem for p in chain))
@@ -395,8 +421,13 @@ def main(argv=None):
         print(f'  kept         the EFI that was there is {kept}')
     if a.notes and Path(a.notes).exists():
         target = out.parent / 'NEXT-STEPS.txt'
+        noted = True
         target.write_text(Path(a.notes).read_text(encoding='utf-8'), encoding='utf-8')
         print(f'  notes        {target}')
+    stale = out.parent / 'NEXT-STEPS.txt'
+    if not noted and kept and stale.exists():
+        # it is about the EFI that was here, and this one has nothing to add
+        stale.replace(kept.with_name(f'{kept.name}-NEXT-STEPS.txt'))
     print(f'  output       {out}')
     for w in warnings:
         print(f'  warning      {w}')

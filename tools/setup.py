@@ -293,7 +293,7 @@ def tool_answer(question=''):
                    note="from SSDTTime's own menu, above")
 
 
-def run_ssdts(a, where):
+def run_ssdts(a, where, laptop):
     """Work out the SSDTs, in one pass a person can follow.
 
     The automatic ones first, then a plain list of what happened, then one
@@ -319,7 +319,7 @@ def run_ssdts(a, where):
     # not 'acpi': the tables are dumped to 'ACPI' beside it, and on a
     # case-insensitive filesystem those are one directory
     got, complaint = acpi.run(Path(a.out).parent / 'ssdt-work', tables,
-                              unattended=True, outcomes=outcomes)
+                              unattended=True, outcomes=outcomes, laptop=laptop)
     if not got and not outcomes:
         print(f'      {YELLOW}{complaint}{RESET}')
         return None
@@ -979,11 +979,19 @@ def main():
         print(f'\n  {DIM}no {oem} overlay for this combination; using the generic profile{RESET}')
         row['oem'] = None
 
+    # older than the machine's own range, which the install finds out and this
+    # could have said: it was only ever checked at the other end
+    window = summary.macos_range(hw)
+    if window and target < window[0][1]:
+        print(f'\n  {YELLOW}{wanted["name"]} {wanted["version"]} is older than this machine runs: '
+              f'{window[0][0]} starts at {summary.name_for(window[0][1])}.{RESET}')
+        print(f'  {DIM}It is built all the same; whether it boots is not something '
+              f'these tables can promise.{RESET}')
+
     # and what that profile's identity is served, against what was just asked
     claim = None                 # the identity to build with, when it is not
                                  # the one the profile picks
-    identity = smbios.profile_identity(
-        (PROFILES / 'cpu' / pname / f'{cpu}.toml').read_text(encoding='utf-8'))
+    identity = smbios.chain_identity(ocgen.layer_chain(row, PROFILES))
     if identity:
         fits, said = smbios.reaches(identity, wanted['version'])
         print(f'\n{BOLD}The Mac this pretends to be{RESET}')
@@ -1065,7 +1073,7 @@ def main():
     if SCRIPTING and a.acpi_tables and acpi.available():
         print(f'\n{BOLD}ACPI{RESET}')
         got, complaint = acpi.run(Path(a.out).parent / 'ssdt-work', a.acpi_tables,
-                                  unattended=True)
+                                  unattended=True, laptop=plat == 'laptop')
         if got:
             aml, add, patches = acpi.collect(got)
             print(f'      {GREEN}{len(aml)} SSDTs and {len(patches)} patches{RESET}')
@@ -1089,7 +1097,7 @@ def main():
             if ask(0, 0, 'Work out the SSDTs for this machine?',
                    [('yes', 'Yes'),
                     ('no', "No, the profile's generic SSDTs will do")]) == 'yes':
-                acpi_results = run_ssdts(a, where)
+                acpi_results = run_ssdts(a, where, plat == 'laptop')
 
         else:
             print(f'  {DIM}SSDTs need the target machine\'s ACPI tables. Take them '
@@ -1102,7 +1110,7 @@ def main():
     # The mapper asks somebody to plug a device into every port in turn, so it
     # needs a place to be answered. Under a front end that place is a console
     # window of its own - the one step here that cannot be drawn.
-    if (interactive and not a.usb_map
+    if (interactive and not a.usb_map and not manual and source == 'this machine'
             and usbmap.available() and usbmap.runnable_here()):
         # the tool is here and this is the machine it runs on, so offer it
         # rather than describing it: the map has to be made somewhere and this
@@ -1151,6 +1159,15 @@ def main():
         print(f'  {mapped.name}')
         print(f'      {DIM}goes in, and UTBDefault comes out - upstream: "it is not needed '
               f'and must be removed if you choose to map"{RESET}')
+        # what that kind of map needs and replaces: UTBMap is nothing without
+        # USBToolBox, which the AMD and the older profiles do not carry, and the
+        # native ones load beside nothing
+        usb_implies = usbmap.OUTPUTS.get(mapped.name, usb_implies)
+        for needed in (usb_implies or {}).get('needs', []):
+            queued.append({'Arch': 'x86_64', 'BundlePath': needed,
+                           'Comment': 'for the USB port map', 'Enabled': True,
+                           'ExecutablePath': '', 'MaxKernel': '', 'MinKernel': '17.0.0',
+                           'PlistPath': 'Contents/Info.plist'})
         queued.append({'Arch': 'x86_64', 'BundlePath': mapped.name,
                         'Comment': 'USB port map', 'Enabled': True,
                         'ExecutablePath': '', 'MaxKernel': '', 'MinKernel': '',
@@ -1227,7 +1244,7 @@ def main():
                                     f'Fake it to {report["fake"]} - reported, '
                                     f'not stated by WhateverGreen'))
                 fake = ask(0, 0, 'Fake the device-id?', options, allow_skip=True,
-                           skip_label='No, leave it as the machine reports it', expert=True)
+                           skip_label='No, leave it as the machine reports it')
                 if fake:
                     device_props.setdefault(igpu.IGPU_PATH, {})
                     if fake.startswith('reported:'):

@@ -183,6 +183,15 @@ def carries(hw):
                       'a macOS driver here. Recovery would boot and then have '
                       'nothing to download over: use a whole macOS image '
                       'instead, or fit a card that is supported.')
+    if 'unknown' in (wifi, wired) and (hw.get('pci_ids') or hw.get('usb_ids')):
+        # the devices were read and no driver here takes one. Not certain: macOS
+        # drives a few by itself that no kext lists. But the way that needs none
+        # is the one to start with, and this used to point at the other
+        return 'no', ('No driver here takes a network card in this machine, so '
+                      'recovery would most likely boot and have nothing to '
+                      'download over. Put the whole installer on the stick '
+                      'instead - unless you know that macOS drives your card '
+                      'by itself.')
     if wifi == wired == 'absent':
         return 'no', ('No network card was found on this machine at all. '
                       'Recovery downloads macOS during the install and cannot '
